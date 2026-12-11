@@ -12,6 +12,8 @@ final class PrompterController {
 
     private(set) var phase: Phase = .idle
     private(set) var text = ""
+    /// The prompter is showing in the main window, in place of the editor.
+    private(set) var isPresented = false
     private(set) var words = 0
     /// How far the text has scrolled, in points.
     var offset: CGFloat = 0
@@ -110,6 +112,18 @@ final class PrompterController {
         words = TextStats(text).words
         offset = 0
         phase = .idle
+    }
+
+    /// Shows the prompter in the main window with this script.
+    func present(_ text: String) {
+        load(text)
+        isPresented = true
+    }
+
+    /// Stops and returns to the editor.
+    func dismiss() {
+        close()
+        isPresented = false
     }
 
     func begin() {

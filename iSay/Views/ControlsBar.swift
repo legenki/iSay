@@ -7,69 +7,35 @@ struct ControlsBar: View {
     private var canPlay: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        HStack(spacing: 16) {
+        @Bindable var speech = speech
+        ActionBar {
             if speech.state == .idle {
-                rateControl
-                Spacer()
-                Button {
-                    speech.speak(text)
-                } label: {
-                    Label("Read Aloud", systemImage: "play.fill")
-                        .frame(minWidth: 110)
-                }
-                .controlSize(.large)
-                .glassProminentButton()
-                .disabled(!canPlay)
-                .help("Read the text aloud (⌘↩)")
+                SpeedControl(wpm: $speech.wpm, range: SpeechRate.minWPM...SpeechRate.maxWPM,
+                             help: "Reading speed in words per minute (approximate). Faster/slower: ⌥⌘→ / ⌥⌘←")
             } else {
                 progressView
                 speedSegments
-                Button {
-                    speech.stop()
-                } label: {
-                    Label("Stop", systemImage: "stop.fill")
+            }
+        } primary: {
+            if speech.state == .idle {
+                Button { speech.speak(text) } label: { PrimaryLabel(title: "Read Aloud", systemImage: "play.fill") }
+                    .primaryActionStyle()
+                    .disabled(!canPlay)
+                    .help("Read the text aloud (⌘↩)")
+            } else {
+                Button { speech.stop() } label: { Label("Stop", systemImage: "stop.fill") }
+                    .controlSize(.large)
+                    .keyboardShortcut(.cancelAction)
+                    .help("Stop (Esc or ⌘.)")
+                Button { speech.togglePause() } label: {
+                    PrimaryLabel(title: speech.state == .paused ? "Resume" : "Pause",
+                                 systemImage: speech.state == .paused ? "play.fill" : "pause.fill")
                 }
-                .controlSize(.large)
-                .keyboardShortcut(.cancelAction)
-                .help("Stop (Esc or ⌘.)")
-                Button {
-                    speech.togglePause()
-                } label: {
-                    Label(speech.state == .paused ? "Resume" : "Pause",
-                          systemImage: speech.state == .paused ? "play.fill" : "pause.fill")
-                        .frame(minWidth: 110)
-                }
-                .controlSize(.large)
-                .glassProminentButton()
+                .primaryActionStyle()
                 .keyboardShortcut(.space, modifiers: [])
                 .help("Pause / resume (Space)")
             }
         }
-        .glassButtons()
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(Paper.sheet)
-        .hairline(.top)
-        .animation(.easeInOut(duration: 0.2), value: speech.state)
-    }
-
-    private var rateControl: some View {
-        @Bindable var speech = speech
-        return HStack(spacing: 10) {
-            Image(systemName: "tortoise").foregroundStyle(.secondary).accessibilityHidden(true)
-            Slider(value: $speech.wpm, in: SpeechRate.minWPM...SpeechRate.maxWPM, step: 5) {
-                Text("Reading speed")
-            }
-            .labelsHidden()
-            .accessibilityValue("\(Int(speech.wpm)) words per minute")
-            .frame(width: 180)
-            Image(systemName: "hare").foregroundStyle(.secondary).accessibilityHidden(true)
-            Text("\(Int(speech.wpm)) wpm")
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 90, alignment: .leading)
-                .accessibilityHidden(true)
-        }
-        .help("Reading speed in words per minute (approximate). Faster/slower: ⌥⌘→ / ⌥⌘←")
     }
 
     private var speedSegments: some View {

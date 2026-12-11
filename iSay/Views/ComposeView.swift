@@ -52,27 +52,9 @@ struct ComposeView: View {
     }
 
     private var footer: some View {
-        let stats = TextStats(text)
-        return HStack(spacing: 4) {
-            Button { replaceText(NSPasteboard.general.string(forType: .string) ?? text, action: "Paste") } label: {
-                Label("Paste", systemImage: "doc.on.clipboard")
-            }
-            .help("Replace the text with the clipboard contents")
-            .disabled(NSPasteboard.general.string(forType: .string) == nil)
-            Button(action: openFile) { Label("Open File…", systemImage: "doc.text") }
-                .help("Open a text file (⌘O)")
-            Button { replaceText("", action: "Clear") } label: { Label("Clear", systemImage: "xmark") }
-                .help("Remove all text. You can undo with ⌘Z")
-                .disabled(text.isEmpty)
-            Spacer()
-            Text("\(stats.words) words · \(stats.characters) characters · ≈ \(TextStats.format(stats.duration(atWPM: speech.wpm)))")
-                .font(.monoCallout)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.accessoryBar)
-        .disabled(speech.state != .idle)
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        EditBar(text: text, wpm: speech.wpm, disabled: speech.state != .idle,
+                replace: { replaceText($0, action: $1) }, openFile: openFile)
+            .animation(.easeInOut(duration: 0.2), value: speech.state)
     }
 
     private func replaceText(_ new: String, action: String) {

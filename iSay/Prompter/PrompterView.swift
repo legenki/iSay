@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Full-screen teleprompter window.
+/// The teleprompter, shown in the main window in place of the editor (the sidebar and toolbar hide).
 struct PrompterView: View {
     @Environment(PrompterController.self) private var prompter
-    @Environment(\.dismissWindow) private var dismissWindow
     @FocusState private var focused: Bool
     @State private var hudVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showRemote = false
-    @State private var window: NSWindow?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Where the reading line sits, as a fraction of the window height.
@@ -40,7 +38,7 @@ struct PrompterView: View {
                 .padding(.bottom, 28)
             }
         }
-        .preferredColorScheme(prompter.theme.colorScheme)
+        .environment(\.colorScheme, prompter.theme.colorScheme)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -48,15 +46,9 @@ struct PrompterView: View {
         .onContinuousHover { _ in pokeHUD() }
         .onAppear {
             focused = true
-            if prompter.text.isEmpty { dismissWindow(id: "prompter"); return }
+            if prompter.text.isEmpty { prompter.dismiss(); return }
             prompter.begin()
             pokeHUD()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("prompter") == true }) {
-                    window = w
-                    enterFullScreen(w)
-                }
-            }
         }
         .onDisappear { prompter.close() }
         .animation(.easeInOut(duration: 0.25), value: hudVisible)
@@ -168,26 +160,8 @@ struct PrompterView: View {
         }
     }
 
-    private func enterFullScreen(_ window: NSWindow) {
-        window.backgroundColor = NSColor(prompter.theme.background)
-        window.collectionBehavior.insert(.fullScreenPrimary)
-        if !window.styleMask.contains(.fullScreen) {
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
-            }
-        }
-    }
-
     private func exit() {
-        prompter.close()
-        if let window, window.styleMask.contains(.fullScreen) {
-            window.toggleFullScreen(nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismissWindow(id: "prompter") }
-        } else {
-            dismissWindow(id: "prompter")
-        }
+        prompter.dismiss()
     }
 }
 

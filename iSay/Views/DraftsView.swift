@@ -68,7 +68,8 @@ struct DraftRow: View {
 struct DraftEditorView: View {
     @Environment(DraftStore.self) private var store
     @Environment(PrompterController.self) private var prompter
-    @Environment(\.openWindow) private var openWindow
+    @Environment(SpeechController.self) private var speech
+    @Environment(\.undoManager) private var undoManager
     let selection: EditorSelection
 
     var body: some View {
@@ -92,6 +93,9 @@ struct DraftEditorView: View {
                     }
                     .id(draft.id)
                     .hairline(.top)
+                EditBar(text: draft.text, wpm: prompter.wpm,
+                        replace: { replace(draft, with: $0, action: $1) },
+                        openFile: { openFile(into: draft) })
                 PrompterSettingsBar(start: { start(draft) }, canStart: TextStats(draft.text).words > 0)
             }
             .background(Paper.sheet)
@@ -113,13 +117,11 @@ struct DraftEditorView: View {
 
     /// The same pattern as the voice header: the icon, the title, and a line of details.
     private func header(_ draft: Draft) -> some View {
-        let stats = TextStats(draft.text)
-        return HStack(spacing: 14) {
+        HStack(spacing: 14) {
             DraftIconView(draft: draft, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(draft.title).font(.mono(22, .semibold)).lineLimit(1)
-                Text("\(stats.words) words · \(stats.characters) characters · \(TextStats.format(stats.duration(atWPM: prompter.wpm))) at \(Int(prompter.wpm)) wpm")
-                    .monospacedDigit()
+(Text("Script · edited ") + Text(draft.updated, format: .relative(presentation: .named)))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -127,10 +129,21 @@ struct DraftEditorView: View {
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
 
+    private func replace(_ draft: Draft, with text: String, action: String) {
+        store.replaceText(draft.id, with: text, undoManager: undoManager, actionName: action)
+    }
+
+    private func openFile(into draft: Draft) {
+        switch TextFilePanel.run() {
+        case .success(let s)?: replace(draft, with: s, action: "Open File")
+        case .failure(let e)?: speech.lastError = e
+        case nil: break
+        }
+    }
+
     private func start(_ draft: Draft) {
         store.saveNow()
-        prompter.load(draft.text)
-        openWindow(id: "prompter")
+        prompter.present(draft.text)
     }
 }
 
@@ -141,46 +154,25 @@ struct PrompterSettingsBar: View {
 
     var body: some View {
         @Bindable var prompter = prompter
-        HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                Image(systemName: "gauge.with.dots.needle.50percent").foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Slider(value: $prompter.wpm, in: PrompterController.wpmRange, step: 5) { Text("Speed") }
-                    .labelsHidden()
-                    .accessibilityValue("\(Int(prompter.wpm)) words per minute")
-                    .frame(minWidth: 60, maxWidth: 120)
-                Text("\(Int(prompter.wpm)) wpm").monospacedDigit().foregroundStyle(.secondary)
-                    .lineLimit(1).fixedSize()
-            }
-            .help(prompter.voiceMode ? "Voice pace in words per minute (approximate)" : "Scroll speed in words per minute")
-
+        ActionBar {
+            SpeedControl(wpm: $prompter.wpm, range: PrompterController.wpmRange,
+                         help: prompter.voiceMode ? "Voice pace in words per minute (approximate)" : "Scroll speed in words per minute")
             HStack(spacing: 6) {
                 Image(systemName: "textformat.size").foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Slider(value: $prompter.fontSize, in: PrompterController.fontRange, step: 2) { Text("Font size") }
                     .labelsHidden()
                     .accessibilityValue("\(Int(prompter.fontSize)) points")
-                    .frame(minWidth: 50, maxWidth: 90)
+                    .frame(width: 90)
             }
             .help("Font size: \(Int(prompter.fontSize)) pt")
-
             VoiceModeMenu()
-
-
-            Spacer(minLength: 0)
-
-            Button(action: start) {
-                Label("Start", systemImage: "play.rectangle.fill").frame(minWidth: 100)
-            }
-            .controlSize(.large)
-            .glassProminentButton()
-            .disabled(!canStart)
-            .help("Start the teleprompter (⌘↩)")
+        } primary: {
+            Button(action: start) { PrimaryLabel(title: "Start", systemImage: "play.fill") }
+                .primaryActionStyle()
+                .disabled(!canStart)
+                .help("Start the teleprompter (⌘↩)")
         }
-        .glassButtons()
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(Paper.sheet)
-        .hairline(.top)
     }
 }
 

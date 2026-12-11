@@ -8,7 +8,7 @@ struct iSayApp: App {
     @State private var writer: SpeechWriter
 
     init() {
-        // The paper look is light only. The teleprompter window still follows its own reading theme.
+        // The paper look is light only. The teleprompter still follows its own reading theme.
         NSApplication.shared.appearance = NSAppearance(named: .aqua)
         let speech = SpeechController()
         _speech = State(initialValue: speech)
@@ -31,19 +31,6 @@ struct iSayApp: App {
         }
         .defaultSize(width: 1040, height: 680)
         .commands { AppCommands(speech: speech, writer: writer) }
-
-        Window("Teleprompter", id: "prompter") {
-            PrompterView()
-                .font(.monoBody)
-                .environment(\.modeTheme, .prompter)
-                .tint(ModeTheme.prompter.accent)
-                .environment(prompter)
-                .environment(speech)
-                .environment(\.locale, .ui)
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1200, height: 800)
-        .commandsRemoved()
 
         Settings {
             SettingsView()

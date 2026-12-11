@@ -16,7 +16,7 @@ Each voice gets its own generated pixel-art portrait, and each draft its own pix
 ### Teleprompter
 
 - Drafts are saved automatically, each with its own pixel icon. The header shows the word count, character count and reading time.
-- The full-screen prompter window has a 3‑2‑1 countdown and a focus band on the line to read. It also offers several themes, a mirror mode for beam-splitter rigs, and either a monospaced or a proportional font.
+- The prompter runs right in the main window: the sidebar and toolbar step aside, and Esc brings them back. It has a 3‑2‑1 countdown and a focus band on the line to read. It also offers several themes, a mirror mode for beam-splitter rigs, and either a monospaced or a proportional font.
 - **Read Aloud mode:** a voice reads the script and the scrolling follows the spoken words.
 - **Phone remote:** scan a QR code and control the prompter from a phone on the same Wi-Fi. Every link carries a random token.
 
@@ -81,7 +81,7 @@ When you add or remove source files, run `xcodegen generate` again.
 | ⇧⌘E | Export Audio… |
 | ⌘D | Duplicate Draft |
 
-**In the prompter window**
+**In the prompter**
 
 | Key | Action |
 | --- | --- |

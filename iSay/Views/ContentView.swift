@@ -9,7 +9,9 @@ struct ContentView: View {
     @Environment(SpeechController.self) private var speech
     @Environment(DraftStore.self) private var store
     @Environment(PrompterController.self) private var prompter
-    @Environment(\.openWindow) private var openWindow
+    /// The sidebar as the user left it; the prompter hides it while it runs.
+    @State private var sidebar: NavigationSplitViewVisibility = .all
+    @State private var sidebarBeforePrompter: NavigationSplitViewVisibility = .all
     @Environment(\.undoManager) private var undoManager
     @Environment(SpeechWriter.self) private var writer
     @State private var selection = EditorSelection()
@@ -20,7 +22,7 @@ struct ContentView: View {
     private var theme: ModeTheme { .of(mode) }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $sidebar) {
             ZStack {
                 switch mode {
                 case .voices: SidebarView(favorites: favoritesBinding).transition(.opacity)
@@ -29,16 +31,33 @@ struct ContentView: View {
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 340)
         } detail: {
-            VStack(spacing: 0) {
-                ZStack {
-                    switch mode {
-                    case .voices: ComposeView(text: $text, favorites: favoritesBinding, selection: selection).transition(.opacity)
-                    case .prompter: DraftEditorView(selection: selection).transition(.opacity)
+            if prompter.isPresented {
+                PrompterView()
+                    .environment(\.modeTheme, .prompter)
+                    .tint(ModeTheme.prompter.accent)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    ZStack {
+                        switch mode {
+                        case .voices: ComposeView(text: $text, favorites: favoritesBinding, selection: selection).transition(.opacity)
+                        case .prompter: DraftEditorView(selection: selection).transition(.opacity)
+                        }
                     }
                 }
+                .background(Paper.sheet)
+                .overlay(alignment: .leading) { Rectangle().fill(Paper.rule).frame(width: 1).ignoresSafeArea() }
             }
-            .background(Paper.sheet)
-            .overlay(alignment: .leading) { Rectangle().fill(Paper.rule).frame(width: 1).ignoresSafeArea() }
+        }
+        .toolbar(prompter.isPresented ? .hidden : .automatic, for: .windowToolbar)
+        .animation(.easeInOut(duration: 0.25), value: prompter.isPresented)
+        .onChange(of: prompter.isPresented) { _, presented in
+            if presented {
+                sidebarBeforePrompter = sidebar
+                sidebar = .detailOnly
+            } else {
+                sidebar = sidebarBeforePrompter
+            }
         }
         .hidingToolbarTitle()
         .tint(theme.accent)
@@ -59,6 +78,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: mode) {
+            if prompter.isPresented { prompter.dismiss() }
             speech.stop()
             selection.offsets = nil
         }
@@ -179,8 +199,7 @@ struct ContentView: View {
     private func startPrompter() {
         guard let draft = store.selected else { return }
         store.saveNow()
-        prompter.load(draft.text)
-        openWindow(id: "prompter")
+        prompter.present(draft.text)
     }
 
     private var favoritesBinding: Binding<Set<String>> {
