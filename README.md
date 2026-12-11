@@ -114,3 +114,7 @@ docs/         design specs and implementation plans
 ## Credits
 
 The draft icon patterns use the algorithm of [minidenticons](https://github.com/laurentpayot/minidenticons) by Laurent Payot (MIT).
+
+## License
+
+[MIT](LICENSE) © 2026 Andy Legenki
