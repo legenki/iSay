@@ -385,23 +385,31 @@ final class WriterUndoTests: XCTestCase {
 
 @MainActor
 final class EditorSelectionTests: XCTestCase {
-    func testSelectionIsKeptAsOffsets() {
+    func testSelectionFollowsTheEditor() {
         let selection = EditorSelection()
-        let text = "Hello, world"
-        selection.set(text.range(of: "world"), in: text)
-        XCTAssertEqual(selection.offsets, 7..<12)
-        XCTAssertEqual(selection.range(in: text).map { String(text[$0]) }, "world")
+        let editor = NSTextView()
+        editor.string = "Привет 👋🏽, world"
+        editor.setSelectedRange((editor.string as NSString).range(of: "world"))
+        selection.follow(editor)
+        XCTAssertEqual(selection.range(in: editor.string).map { String(editor.string[$0]) }, "world")
         XCTAssertNil(selection.range(in: "Hi"))   // out of bounds after the text shrank
+
+        editor.selectAll(nil)
+        selection.follow(editor)
+        XCTAssertEqual(selection.range(in: editor.string).map { String(editor.string[$0]) }, editor.string)
     }
 
-    /// Paste reports the selection in the new, longer text before the binding has it.
-    func testSelectionFromALongerTextIsDroppedNotACrash() {
-        let pasted = NSString(string: "Привет, мир! Это длинный вставленный текст.") as String
-        let end = pasted.index(pasted.startIndex, offsetBy: 30)
+    func testSelectionIgnoresTextFieldsAndReadOnlyText() {
         let selection = EditorSelection()
-        selection.offsets = 0..<1
-        selection.set(end..<end, in: "Привет")
-        XCTAssertNil(selection.offsets)
+        selection.offsets = 1..<2
+        let field = NSTextView()
+        field.string = "0:15"
+        field.isFieldEditor = true
+        selection.follow(field)
+        let readOnly = NSTextView()
+        readOnly.isEditable = false
+        selection.follow(readOnly)
+        XCTAssertEqual(selection.offsets, 1..<2)
     }
 
     func testEmptySelectionMeansTheWholeText() {

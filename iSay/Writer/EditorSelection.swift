@@ -1,8 +1,9 @@
 import SwiftUI
 import Observation
 
-/// The editor's selection, kept as UTF-16 offsets so it stays valid when the text is reassigned.
-/// Only the editor reads it while rendering, so moving the cursor doesn't redraw the window.
+/// What is selected in the editor, as UTF-16 offsets so it can be checked against any text.
+/// It only follows the editor and never sets its selection: a two-way binding would hand back
+/// an outdated selection, or indices of another text, while the text is changing.
 @MainActor
 @Observable
 final class EditorSelection {
@@ -13,36 +14,22 @@ final class EditorSelection {
         return String.Index(utf16Offset: o.lowerBound, in: text)..<String.Index(utf16Offset: o.upperBound, in: text)
     }
 
-    /// Indices that don't fit `text` (it came from another, longer text) clear the selection
-    /// instead of trapping.
-    func set(_ range: Range<String.Index>?, in text: String) {
-        guard let range, range.upperBound <= text.endIndex else { offsets = nil; return }
-        offsets = range.lowerBound.utf16Offset(in: text)..<range.upperBound.utf16Offset(in: text)
+    /// Takes the selection of the main editor; text fields, read-only text and sheets don't count.
+    func follow(_ view: NSTextView) {
+        guard !view.isFieldEditor, view.isEditable, view.window?.sheetParent == nil else { return }
+        offsets = Range(view.selectedRange())
     }
 }
 
-/// A text editor that reports its selection (macOS 15 and later; before that, Writer works on the whole text).
+/// A text editor that reports its selection.
 struct SelectableTextEditor: View {
     @Binding var text: String
     let selection: EditorSelection
 
     var body: some View {
-        if #available(macOS 15, *) {
-            TextEditor(text: $text, selection: Binding(
-                get: {
-                    selection.range(in: text).map {
-                        $0.isEmpty ? TextSelection(insertionPoint: $0.lowerBound) : TextSelection(range: $0)
-                    }
-                },
-                set: { new in
-                    guard case .selection(let r)? = new?.indices else { selection.offsets = nil; return }
-                    // On paste the editor reports the selection in the new text before the binding
-                    // holds it; read the text once it has caught up.
-                    let text = $text
-                    DispatchQueue.main.async { selection.set(r, in: text.wrappedValue) }
-                }))
-        } else {
-            TextEditor(text: $text)
-        }
+        TextEditor(text: $text)
+            .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { note in
+                if let view = note.object as? NSTextView { selection.follow(view) }
+            }
     }
 }

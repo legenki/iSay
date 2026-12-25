@@ -18,11 +18,17 @@ final class PrompterController {
     /// How far the text has scrolled, in points.
     var offset: CGFloat = 0
 
-    /// Height of the laid-out text. When it changes (font size, window size) the position is kept proportionally.
+    /// Height of the laid-out text. When it changes (font size, window size) the position stays on the
+    /// spoken word's line, or is kept proportionally when nothing is being spoken.
     var contentHeight: CGFloat = 0 {
         didSet {
             guard oldValue > 0, contentHeight > 0, oldValue != contentHeight else { return }
-            offset *= contentHeight / oldValue
+            if let range = spokenRange, let y = layout.y(for: range) {
+                target = y
+                offset = y   // also while paused, when no tick would glide there
+            } else {
+                offset *= contentHeight / oldValue
+            }
         }
     }
 

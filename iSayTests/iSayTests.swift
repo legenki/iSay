@@ -41,6 +41,14 @@ final class iSayTests: XCTestCase {
         XCTAssertTrue((0..<Palette.voicePairs.count).contains(Palette.index(for: "Samantha")))
     }
 
+    /// The Save panel takes the file's extension from the content type.
+    func testExportFormatsSaveWithTheirOwnExtension() {
+        for format in ExportFormat.allCases {
+            let ext = format.contentType.preferredFilenameExtension ?? ""
+            XCTAssertEqual(ext == "aif" ? "aiff" : ext, format.fileExtension)
+        }
+    }
+
     func testExportWritesPlayableFiles() async throws {
         for format in ExportFormat.allCases {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("isay-test.\(format.fileExtension)")

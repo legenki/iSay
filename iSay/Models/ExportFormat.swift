@@ -16,7 +16,7 @@ enum ExportFormat: String, CaseIterable, Identifiable {
     var fileExtension: String { rawValue }
     var contentType: UTType {
         switch self {
-        case .m4a: .mpeg4Audio
+        case .m4a: UTType("com.apple.m4a-audio") ?? .mpeg4Audio   // .mpeg4Audio saves as .mp4
         case .wav: .wav
         case .aiff: .aiff
         case .caf: UTType(filenameExtension: "caf") ?? .audio
