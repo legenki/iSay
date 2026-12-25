@@ -16,6 +16,11 @@ struct DraftIconView: View {
     }
 }
 
+extension Draft {
+    /// The color of the icon's tile (0xRRGGBB), which also colors the stage and the prompter.
+    var color: UInt32 { DraftIcon(seed: id.uuidString).background }
+}
+
 /// Icons are built once per draft.
 final class DraftIconCache {
     static let shared = DraftIconCache()

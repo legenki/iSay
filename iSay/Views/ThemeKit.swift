@@ -26,19 +26,6 @@ extension EnvironmentValues {
 
 // MARK: - Pieces
 
-/// A small uppercase status label, e.g. "HD" or "SPEAKING", in the mode color.
-struct StatusLabel: View {
-    let text: String
-    var color: Color
-
-    var body: some View {
-        Text(text.uppercased())
-            .font(.mono(10, .semibold))
-            .tracking(0.5)
-            .foregroundStyle(color)
-    }
-}
-
 /// A flat progress bar: a quiet track filled with the mode color.
 struct MeterBar: View {
     @Environment(\.modeTheme) private var theme

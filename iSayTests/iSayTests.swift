@@ -118,3 +118,38 @@ final class iSayTests: XCTestCase {
         XCTAssertEqual(looks.count, names.count)
     }
 }
+
+final class ShelfTests: XCTestCase {
+    func testCapacityCountsWholeTiles() {
+        XCTAssertEqual(Shelf.capacity(width: 48), 1)
+        XCTAssertEqual(Shelf.capacity(width: 107), 1)
+        XCTAssertEqual(Shelf.capacity(width: 108), 2)
+        XCTAssertEqual(Shelf.capacity(width: 0), 1)
+    }
+
+    func testGuestTakesTheLastPlaceOnly() {
+        XCTAssertEqual(Shelf.visible([1, 2, 3, 4, 5], capacity: 3, guest: 5), [1, 2, 5])
+        XCTAssertEqual(Shelf.visible([1, 2, 3, 4, 5], capacity: 3, guest: 2), [1, 2, 3])
+        XCTAssertEqual(Shelf.visible([1, 2, 3], capacity: 2, guest: 9), [1, 2], "a voice that was removed is ignored")
+        XCTAssertEqual(Shelf.visible([Int](), capacity: 3, guest: nil), [])
+    }
+
+    func testFavoritesThenPreferredLanguageComeFirst() {
+        let voices = [("a", "it-IT"), ("b", "en-GB"), ("c", "en-US"), ("d", "es-ES")]
+            .map { VoiceInfo(id: $0.0, name: $0.0, language: $0.1) }
+        XCTAssertEqual(Shelf.rank(voices, favorites: ["d"], language: "en-US").map(\.id), ["d", "c", "b", "a"])
+    }
+
+    func testFigureStaysOnThePixelGrid() {
+        for w in stride(from: 900.0, through: 2000, by: 37) {
+            let stage = StageMetrics.width(window: w)
+            XCTAssertEqual(stage.truncatingRemainder(dividingBy: 16), 0)
+            for h in stride(from: 540.0, through: 1200, by: 53) {
+                let size = StageMetrics.figure(stage: stage, height: h)
+                XCTAssertEqual(size.truncatingRemainder(dividingBy: 16), 0)
+                XCTAssertLessThanOrEqual(size, stage)
+                XCTAssertLessThanOrEqual(size, h - StageMetrics.header)
+            }
+        }
+    }
+}

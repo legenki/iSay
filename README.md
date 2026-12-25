@@ -2,27 +2,29 @@
 
 A native macOS app for the text-to-speech voices already built into your Mac. It has a reader that reads text aloud, a teleprompter and an on-device speech writer.
 
-Each voice gets its own generated pixel-art portrait, and each draft its own pixel icon. The rest of the app is set in SF Mono.
+Each voice is a generated pixel-art character, and each draft has its own pixel icon. Whoever is selected stands on the stage at the left and colors the window; the text is on the right, and the others wait on a shelf below it. Everything else is in the menu bar.
 
 ## Features
 
 ### Voices
 
-- Browse the system voices by language, with search and favorites. Each voice has a portrait generated from its name, and the mouth moves while it speaks.
-- Paste text, open a text file or type, then **Read Aloud**. Each word is highlighted as it is spoken.
-- Change the speed in words per minute while the voice is speaking.
-- **Export…** saves the speech as an audio file (M4A, WAV, AIFF or CAF). The arrow next to it copies the same text as a ready-to-run `say` command.
+- The shelf shows your favorites first, then voices in your language. **…** opens every voice, by language, with search and favorites. The character's mouth moves while it speaks.
+- Type, paste or open a text file (⌘O), then **Read**. Each word is highlighted as it is spoken.
+- Click the words per minute to change the speed, even while the voice is speaking.
+- File ▸ **Export Audio…** (⇧⌘E) saves the speech as M4A, WAV, AIFF or CAF. File ▸ **Copy say Command** copies the same text as a ready-to-run `say` command.
 
 ### Teleprompter
 
-- Drafts are saved automatically, each with its own pixel icon. The header shows the word count, character count and reading time.
-- The prompter runs right in the main window: the sidebar and toolbar step aside, and Esc brings them back. It has a 3‑2‑1 countdown and a focus band on the line to read. It also offers several themes, a mirror mode for beam-splitter rigs, and either a monospaced or a proportional font.
+- Drafts are saved automatically. The stage shows the reading time at your pace.
+- The prompter fills the main window with the draft's color; Esc brings the editor back. The line to read is bright and the rest is faded, with a row of pixels for progress. It has a 3‑2‑1 countdown.
+- The **Teleprompter** menu has the themes, text size, a mirror mode for beam-splitter rigs, and a monospaced or proportional font.
+- Keys: Space pauses, ← → change the speed, ↑ ↓ the text size, ⇧↑ ⇧↓ jump three lines, R restarts, M mirrors, F turns the line focus on or off, T changes the theme.
 - **Read Aloud mode:** a voice reads the script and the scrolling follows the spoken words.
-- **Phone remote:** scan a QR code and control the prompter from a phone on the same Wi-Fi. Every link carries a random token.
+- **Phone remote:** while the prompter runs, choose Teleprompter ▸ Phone Remote…, scan the QR code and control the prompter from a phone on the same Wi-Fi. Every link carries a random token.
 
 ### Speech Writer
 
-The Writer button is in the toolbar, and the same actions are under Edit ▸ Speech Writer. An action works on the selection, or on the whole text when nothing is selected.
+The actions are under Edit ▸ Speech Writer; clicking the reading time on the stage opens Fit to Time. An action works on the selection, or on the whole text when nothing is selected.
 
 | Action | What it does | Needs |
 | --- | --- | --- |
@@ -40,7 +42,6 @@ The Writer button is in the toolbar, and the same actions are under Edit ▸ Spe
 - macOS 14 Sonoma or later.
 - **Translate To** needs macOS 15.
 - **Rewrite for Listening** and **Fit to Time** need macOS 26 with Apple Intelligence turned on.
-- Liquid Glass controls appear on macOS 26. Earlier versions use standard controls.
 - The Speech Writer understands English, Spanish and Italian.
 
 ## Building
@@ -90,7 +91,7 @@ When you add or remove source files, run `xcodegen generate` again.
 | ↑ / ↓ | Bigger / smaller text |
 | ⇧↑ / ⇧↓ | Jump back / forward three lines |
 | M | Mirror |
-| F | Focus band |
+| F | Line focus on / off |
 | T | Next theme |
 | R | Restart |
 | Esc | Exit |

@@ -25,6 +25,8 @@ enum Paper {
     static let rule = Color(hex: 0xDDD7CD)
     /// Progress tracks and other quiet fills.
     static let track = Color(hex: 0xE4DFD6)
+    /// The outline color of the pixel figures: text and buttons on the stage.
+    static let outline = Color(hex: 0x2A2233)
 }
 
 extension View {
@@ -36,16 +38,12 @@ extension View {
     }
 }
 
-// MARK: - Glass
-
 extension View {
-    /// Liquid Glass buttons on macOS 26; bordered ones before.
-    @ViewBuilder func glassButtons() -> some View {
-        if #available(macOS 26, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
-    }
-
-    /// The tinted Liquid Glass button for the main action; bordered-prominent before macOS 26.
-    @ViewBuilder func glassProminentButton() -> some View {
-        if #available(macOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+    /// Popovers are opaque paper too, whatever is behind the window.
+    func paperPopover() -> some View {
+        font(.monoBody)
+            .background(Paper.sheet)
+            .presentationBackground(Paper.sheet)
+            .environment(\.colorScheme, .light)
     }
 }

@@ -31,7 +31,14 @@ final class PrompterController {
     var mirror = false { didSet { save("prompter.mirror", mirror) } }
     var focusBand = true { didSet { save("prompter.focusBand", focusBand) } }
     var countdownEnabled = true { didSet { save("prompter.countdown", countdownEnabled) } }
-    var theme: PrompterTheme = .night { didSet { save("prompter.theme", theme.rawValue) } }
+    var theme: PrompterTheme = .draft { didSet { save(Self.themeKey, theme.rawValue) } }
+    /// Not the old "prompter.theme": the draft's color became the default look for everyone.
+    private static let themeKey = "prompter.stageTheme"
+    /// The color of the draft being shown (0xRRGGBB).
+    private(set) var tile: UInt32 = 0x9BBCB9
+    var colors: PrompterColors { theme.colors(tile: tile) }
+    /// The phone remote's QR code is on screen.
+    var showsRemote = false { didSet { if showsRemote && remoteURL == nil { startRemote() } } }
     /// Show the script in SF Mono, like the rest of the app; off gives the proportional system font.
     var monoFont = true { didSet { save("prompter.monoFont", monoFont) } }
     /// Read the text aloud with the selected voice and scroll along with the spoken words.
@@ -63,7 +70,7 @@ final class PrompterController {
         focusBand = defaults.object(forKey: "prompter.focusBand") as? Bool ?? true
         countdownEnabled = defaults.object(forKey: "prompter.countdown") as? Bool ?? true
         monoFont = defaults.object(forKey: "prompter.monoFont") as? Bool ?? true
-        theme = PrompterTheme(rawValue: defaults.string(forKey: "prompter.theme") ?? "") ?? .night
+        theme = PrompterTheme(rawValue: defaults.string(forKey: Self.themeKey) ?? "") ?? .draft
         remote.onCommand = { [weak self] command in
             Task { @MainActor in self?.handle(command) }
         }
@@ -115,14 +122,16 @@ final class PrompterController {
     }
 
     /// Shows the prompter in the main window with this script.
-    func present(_ text: String) {
+    func present(_ text: String, color: UInt32? = nil) {
         load(text)
+        if let color { tile = color }
         isPresented = true
     }
 
     /// Stops and returns to the editor.
     func dismiss() {
         close()
+        showsRemote = false
         isPresented = false
     }
 

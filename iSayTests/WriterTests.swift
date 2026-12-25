@@ -394,6 +394,16 @@ final class EditorSelectionTests: XCTestCase {
         XCTAssertNil(selection.range(in: "Hi"))   // out of bounds after the text shrank
     }
 
+    /// Paste reports the selection in the new, longer text before the binding has it.
+    func testSelectionFromALongerTextIsDroppedNotACrash() {
+        let pasted = NSString(string: "Привет, мир! Это длинный вставленный текст.") as String
+        let end = pasted.index(pasted.startIndex, offsetBy: 30)
+        let selection = EditorSelection()
+        selection.offsets = 0..<1
+        selection.set(end..<end, in: "Привет")
+        XCTAssertNil(selection.offsets)
+    }
+
     func testEmptySelectionMeansTheWholeText() {
         let text = "abc"
         let target = WriterTarget(text: text, range: text.startIndex..<text.startIndex)

@@ -29,8 +29,9 @@ struct iSayApp: App {
                 .font(.monoBody)
                 .frame(minWidth: 900, minHeight: 540)
         }
-        .defaultSize(width: 1040, height: 680)
-        .commands { AppCommands(speech: speech, writer: writer) }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1080, height: 720)
+        .commands { AppCommands(speech: speech, writer: writer, prompter: prompter) }
 
         Settings {
             SettingsView()

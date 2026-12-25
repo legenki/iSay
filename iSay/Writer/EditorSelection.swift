@@ -13,8 +13,11 @@ final class EditorSelection {
         return String.Index(utf16Offset: o.lowerBound, in: text)..<String.Index(utf16Offset: o.upperBound, in: text)
     }
 
+    /// Indices that don't fit `text` (it came from another, longer text) clear the selection
+    /// instead of trapping.
     func set(_ range: Range<String.Index>?, in text: String) {
-        offsets = range.map { $0.lowerBound.utf16Offset(in: text)..<$0.upperBound.utf16Offset(in: text) }
+        guard let range, range.upperBound <= text.endIndex else { offsets = nil; return }
+        offsets = range.lowerBound.utf16Offset(in: text)..<range.upperBound.utf16Offset(in: text)
     }
 }
 
@@ -32,7 +35,11 @@ struct SelectableTextEditor: View {
                     }
                 },
                 set: { new in
-                    if case .selection(let r)? = new?.indices { selection.set(r, in: text) } else { selection.offsets = nil }
+                    guard case .selection(let r)? = new?.indices else { selection.offsets = nil; return }
+                    // On paste the editor reports the selection in the new text before the binding
+                    // holds it; read the text once it has caught up.
+                    let text = $text
+                    DispatchQueue.main.async { selection.set(r, in: text.wrappedValue) }
                 }))
         } else {
             TextEditor(text: $text)

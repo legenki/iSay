@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the Writer button and the Edit ▸ Speech Writer menu need from the window; nil when there's no text.
+/// What the Edit ▸ Speech Writer menu needs from the window; nil when there's no text.
 struct WriterHooks {
     var run: (WriterAction) -> Void
     /// The passage's reading time now, in seconds, for the Fit to Time popover.
@@ -19,7 +19,7 @@ extension EnvironmentValues {
     }
 }
 
-/// The four actions, shared by the Writer button and the Edit menu.
+/// The four actions, as they appear in the Edit menu.
 struct WriterMenuItems: View {
     let writer: SpeechWriter
     let hooks: WriterHooks?
@@ -46,30 +46,6 @@ struct WriterMenuItems: View {
     }
 
     private func reason(_ action: WriterAction) -> String? { writer.unavailableReason(for: action) }
-}
-
-/// The ✨ Writer menu button in the editors.
-struct WriterButton: View {
-    @Environment(SpeechWriter.self) private var writer
-    @Environment(\.writerHooks) private var hooks
-
-    var body: some View {
-        @Bindable var writer = writer
-        Menu {
-            WriterMenuItems(writer: writer, hooks: hooks)
-        } label: {
-            Label("Writer", systemImage: "sparkles")
-        }
-        .fixedSize()
-        .disabled(hooks == nil)
-        .help("Rewrite, fit to time, spell out or translate the selection, or the whole text")
-        .onHover { if $0 { writer.prewarm() } }
-        .popover(isPresented: $writer.isAskingForDuration, arrowEdge: .bottom) {
-            FitToTimePopover(currentSeconds: hooks?.passageSeconds() ?? 0, wpm: hooks?.wpm ?? SpeechRate.defaultWPM) { seconds in
-                hooks?.run(.fitToTime(seconds: seconds))
-            }
-        }
-    }
 }
 
 /// Asks for the reading time to fit to, as m:ss.

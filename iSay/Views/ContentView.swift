@@ -9,9 +9,6 @@ struct ContentView: View {
     @Environment(SpeechController.self) private var speech
     @Environment(DraftStore.self) private var store
     @Environment(PrompterController.self) private var prompter
-    /// The sidebar as the user left it; the prompter hides it while it runs.
-    @State private var sidebar: NavigationSplitViewVisibility = .all
-    @State private var sidebarBeforePrompter: NavigationSplitViewVisibility = .all
     @Environment(\.undoManager) private var undoManager
     @Environment(SpeechWriter.self) private var writer
     @State private var selection = EditorSelection()
@@ -22,61 +19,29 @@ struct ContentView: View {
     private var theme: ModeTheme { .of(mode) }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $sidebar) {
+        GeometryReader { geo in
+            let stageWidth = StageMetrics.width(window: geo.size.width)
             ZStack {
-                switch mode {
-                case .voices: SidebarView(favorites: favoritesBinding).transition(.opacity)
-                case .prompter: DraftsSidebar().transition(.opacity)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 340)
-        } detail: {
-            if prompter.isPresented {
-                PrompterView()
-                    .environment(\.modeTheme, .prompter)
-                    .tint(ModeTheme.prompter.accent)
-                    .transition(.opacity)
-            } else {
-                VStack(spacing: 0) {
-                    ZStack {
-                        switch mode {
-                        case .voices: ComposeView(text: $text, favorites: favoritesBinding, selection: selection).transition(.opacity)
-                        case .prompter: DraftEditorView(selection: selection).transition(.opacity)
-                        }
+                if prompter.isPresented {
+                    PrompterView().transition(.opacity)
+                } else {
+                    switch mode {
+                    case .voices:
+                        VoicesView(mode: $mode, text: $text, favorites: favoritesBinding,
+                                   selection: selection, stageWidth: stageWidth).transition(.opacity)
+                    case .prompter:
+                        TeleprompterView(mode: $mode, selection: selection,
+                                         stageWidth: stageWidth, start: startPrompter).transition(.opacity)
                     }
                 }
-                .background(Paper.sheet)
-                .overlay(alignment: .leading) { Rectangle().fill(Paper.rule).frame(width: 1).ignoresSafeArea() }
             }
         }
-        .toolbar(prompter.isPresented ? .hidden : .automatic, for: .windowToolbar)
+        // The stage and the prompter run up under the title bar.
+        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.25), value: prompter.isPresented)
-        .onChange(of: prompter.isPresented) { _, presented in
-            if presented {
-                sidebarBeforePrompter = sidebar
-                sidebar = .detailOnly
-            } else {
-                sidebar = sidebarBeforePrompter
-            }
-        }
-        .hidingToolbarTitle()
+        .animation(.easeInOut(duration: 0.2), value: mode)
         .tint(theme.accent)
         .environment(\.modeTheme, theme)
-        .animation(.easeInOut(duration: 0.2), value: mode)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(AppMode.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .help("Voices (⌘1) or Teleprompter (⌘2)")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                WriterButton().labelStyle(.titleAndIcon)
-            }
-        }
         .onChange(of: mode) {
             if prompter.isPresented { prompter.dismiss() }
             speech.stop()
@@ -199,7 +164,7 @@ struct ContentView: View {
     private func startPrompter() {
         guard let draft = store.selected else { return }
         store.saveNow()
-        prompter.present(draft.text)
+        prompter.present(draft.text, color: draft.color)
     }
 
     private var favoritesBinding: Binding<Set<String>> {
@@ -207,12 +172,5 @@ struct ContentView: View {
             get: { Set(favoritesRaw.split(separator: "\n").map(String.init)) },
             set: { favoritesRaw = $0.sorted().joined(separator: "\n") }
         )
-    }
-}
-
-private extension View {
-    /// The voice or draft is already named in the header; the toolbar keeps only the controls.
-    @ViewBuilder func hidingToolbarTitle() -> some View {
-        if #available(macOS 15, *) { toolbar(removing: .title) } else { self }
     }
 }

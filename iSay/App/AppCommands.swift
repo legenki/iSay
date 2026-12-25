@@ -4,6 +4,7 @@ struct AppCommands: Commands {
     @FocusedValue(\.appActions) private var actions
     let speech: SpeechController
     let writer: SpeechWriter
+    let prompter: PrompterController
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -44,9 +45,11 @@ struct AppCommands: Commands {
             }
             Divider()
         }
-        SidebarCommands()
         CommandMenu("Playback") {
             PlaybackMenuItems(speech: speech, actions: actions)
+        }
+        CommandMenu("Teleprompter") {
+            PrompterMenuItems(prompter: prompter, speech: speech)
         }
     }
 }
@@ -73,5 +76,32 @@ private struct PlaybackMenuItems: View {
         Button("Slower") { speech.wpm = max(speech.wpm - 10, SpeechRate.minWPM) }
             .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
             .disabled(speech.wpm <= SpeechRate.minWPM)
+    }
+}
+
+/// How the script is shown; the same options as in Settings.
+private struct PrompterMenuItems: View {
+    @Bindable var prompter: PrompterController
+    let speech: SpeechController
+
+    var body: some View {
+        Toggle(speech.selectedVoice.map { "Read Aloud with \($0.name)" } ?? "Read Aloud", isOn: $prompter.voiceMode)
+            .disabled(prompter.isPresented)
+        Divider()
+        Picker("Theme", selection: $prompter.theme) {
+            ForEach(PrompterTheme.allCases) { Text($0.title).tag($0) }
+        }
+        Button("Larger Text") { prompter.bigger() }
+            .keyboardShortcut("+")
+        Button("Smaller Text") { prompter.smaller() }
+            .keyboardShortcut("-")
+        Toggle("Monospaced Font", isOn: $prompter.monoFont)
+        Divider()
+        Toggle("3-2-1 Countdown", isOn: $prompter.countdownEnabled)
+        Toggle("Focus on the Current Line", isOn: $prompter.focusBand)
+        Toggle("Mirror", isOn: $prompter.mirror)
+        Divider()
+        Button("Phone Remote…") { prompter.showsRemote = true }
+            .disabled(!prompter.isPresented)
     }
 }

@@ -1,0 +1,144 @@
+import AVFoundation
+import SwiftUI
+
+/// Voices: the character on the stage, the text to read, and the other characters on the shelf.
+struct VoicesView: View {
+    @Environment(SpeechController.self) private var speech
+    @Binding var mode: AppMode
+    @Binding var text: String
+    @Binding var favorites: Set<String>
+    let selection: EditorSelection
+    let stageWidth: CGFloat
+    /// The last voice picked from the full list that has no place of its own on the shelf.
+    @AppStorage("shelfGuest") private var guest = ""
+    @State private var showsAll = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            stage.frame(width: stageWidth)
+            Page(mode: $mode) { script } shelf: { shelf(width: $0) }
+        }
+    }
+
+    // MARK: Stage
+
+    @ViewBuilder private var stage: some View {
+        if let voice = speech.selectedVoice {
+            Stage(color: Color(hex: voice.avatar.colors[Int(PixelAvatar.Role.background.rawValue)]),
+                  title: voice.name,
+                  subtitle: isNameShared(voice) ? voice.languageName : nil) {
+                PaceButton(wpm: Bindable(speech).wpm, range: SpeechRate.minWPM...SpeechRate.maxWPM)
+                if speech.isExporting {
+                    Text("Exporting…")
+                } else if speech.state == .idle {
+                    ReadingTime(seconds: TextStats(text).duration(atWPM: speech.wpm))
+                } else {
+                    let total = TextStats(speech.spokenText).duration(atWPM: speech.wpm)
+                    Text("\(TextStats.format(total * (1 - speech.progress))) left")
+                }
+            } actions: {
+                buttons
+            } figure: { size in
+                // The mouth moves only while words are actually being spoken; on pause it rests (and blinks).
+                PixelAvatarView(voice: voice, size: size, isSpeaking: speech.state == .speaking, blinks: true)
+            }
+        } else {
+            Paper.background
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if speech.state == .idle {
+            PillButton(title: "Read", systemImage: "play.fill") { speech.speak(text) }
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("Read the text aloud (⌘↩)")
+        } else {
+            PillButton(title: speech.state == .paused ? "Resume" : "Pause",
+                       systemImage: speech.state == .paused ? "play.fill" : "pause.fill") { speech.togglePause() }
+                .keyboardShortcut(.space, modifiers: [])
+                .help("Pause or resume (Space)")
+            Button { speech.stop() } label: {
+                Image(systemName: "stop.fill").imageScale(.small).frame(width: 40, height: 40)
+            }
+            .buttonStyle(InkButtonStyle(shape: Circle()))
+            .keyboardShortcut(.cancelAction)
+            .help("Stop (Esc)")
+            .accessibilityLabel("Stop")
+        }
+    }
+
+    /// The same character often speaks several languages; then the name alone isn't enough.
+    private func isNameShared(_ voice: VoiceInfo) -> Bool {
+        speech.voices.contains { $0.name == voice.name && $0.id != voice.id }
+    }
+
+    // MARK: Text
+
+    @ViewBuilder private var script: some View {
+        if speech.state == .idle {
+            ScriptEditor(text: $text, selection: selection, placeholder: "Type or paste text…")
+        } else {
+            HighlightedTextView(text: speech.spokenText, range: speech.spokenRange,
+                                color: Palette.color(for: speech.selectedVoice?.name ?? ""))
+        }
+    }
+
+    // MARK: Shelf
+
+    @ViewBuilder private func shelf(width: CGFloat) -> some View {
+        let ranked = Shelf.rank(speech.voices, favorites: favorites, language: AVSpeechSynthesisVoice.currentLanguageCode())
+        let slots = max(1, Shelf.capacity(width: width) - 1)   // All Voices
+        let base = ranked.prefix(slots).map(\.id)
+        let selected = speech.selectedVoiceID
+        let shown = Shelf.visible(ranked.map(\.id), capacity: slots,
+                                  guest: selected.map { base.contains($0) ? guest : $0 })
+        ForEach(shown, id: \.self) { id in
+            if let voice = ranked.first(where: { $0.id == id }) {
+                ShelfItem(title: "\(voice.name), \(voice.languageName)", isSelected: id == selected) {
+                    speech.stop()
+                    speech.selectedVoiceID = id
+                } figure: {
+                    PixelAvatarView(voice: voice, size: Shelf.tile)
+                }
+                .contextMenu { VoiceMenuItems(voice: voice, favorites: $favorites) }
+            }
+        }
+        ShelfButton(title: "All Voices", systemImage: "ellipsis") { showsAll = true }
+            .popover(isPresented: $showsAll, arrowEdge: .top) { VoicePicker(favorites: $favorites).paperPopover() }
+            .onChange(of: selected, initial: true) { _, id in
+                if let id, !base.contains(id) { guest = id }
+            }
+    }
+}
+
+struct HighlightedTextView: View {
+    let text: String
+    let range: NSRange?
+    let color: Color
+
+    var body: some View {
+        ScrollView {
+            Text(attributed)
+                .font(.mono(16))
+                .lineSpacing(8)   // Text adds a point the editor doesn't, so lines stay put
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 56).padding(.vertical, 24)
+                .frame(maxWidth: ScriptEditor.maxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+        }
+        .scrollIndicators(.never)
+    }
+
+    private var attributed: AttributedString {
+        var result = AttributedString(text)
+        if let range, let r = Range(range, in: text),
+           let lower = AttributedString.Index(r.lowerBound, within: result),
+           let upper = AttributedString.Index(r.upperBound, within: result) {
+            result[result.startIndex..<lower].foregroundColor = .secondary
+            result[lower..<upper].backgroundColor = color.opacity(0.25)
+            result[lower..<upper].foregroundColor = .primary
+        }
+        return result
+    }
+}

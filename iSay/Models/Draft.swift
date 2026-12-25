@@ -131,10 +131,10 @@ final class DraftStore {
 
     This is a draft: type or paste your script here. Everything saves automatically.
 
-    Press Start, and after a 3-2-1 countdown the text scrolls up at your speaking pace. The line to read always sits in the bright focus band.
+    Press Start, and after a 3-2-1 countdown the text scrolls up at your speaking pace. The line to read is always the bright one.
 
     Space pauses. Left and right arrows change the speed, up and down change the font size. M mirrors the text for a beam-splitter rig, Esc exits.
 
-    Want to control it from your phone? Click Remote and scan the QR code.
+    Want to control it from your phone? Start, then choose Teleprompter ▸ Phone Remote… and scan the QR code.
     """
 }
