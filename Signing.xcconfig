@@ -1,0 +1,5 @@
+// Signed to run locally by default, so anyone can build. To sign with your own certificate,
+// put the same settings in Local.xcconfig, which git ignores.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+#include? "Local.xcconfig"

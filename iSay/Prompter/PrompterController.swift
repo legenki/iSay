@@ -59,6 +59,8 @@ final class PrompterController {
     let remote = RemoteServer()
     private(set) var remoteURL: URL?
     var remoteError: String?
+    /// False while macOS keeps phones from reaching iSay.
+    private(set) var remoteAllowed = true
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var timer: Timer?
@@ -75,6 +77,7 @@ final class PrompterController {
         countdownEnabled = defaults.object(forKey: "prompter.countdown") as? Bool ?? true
         monoFont = defaults.object(forKey: "prompter.monoFont") as? Bool ?? true
         theme = PrompterTheme(rawValue: defaults.string(forKey: Self.themeKey) ?? "") ?? .draft
+        remote.onAccess = { [weak self] in self?.remoteAllowed = $0 }
         remote.onCommand = { [weak self] in self?.handle($0) }
         remote.state = { [weak self] in self?.remoteState ?? RemoteState(title: "", color: "", mascot: [], phase: "idle", left: 0, progress: 0, wpm: 0, size: 0, mirror: false) }
         // The phone is connected: the code has done its job and would only cover the script.

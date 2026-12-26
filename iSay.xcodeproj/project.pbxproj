@@ -94,6 +94,7 @@
 		539A0EB9CF6C9CFF25236634 /* iSayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iSayTests.swift; sourceTree = "<group>"; };
 		5EDF49C537D88C8A9F3FAABE /* AppCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCommands.swift; sourceTree = "<group>"; };
 		5FAE82C24C83C138C647F07A /* WriterAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriterAction.swift; sourceTree = "<group>"; };
+		641C03AE384FDBEEE5891AE0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		652658F9C9C9AD0ECC7EDDB5 /* SpeechWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechWriter.swift; sourceTree = "<group>"; };
 		6739C3886162CA46A3759EF2 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		6C12489075A058E9CA5C6BDE /* FitToTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitToTime.swift; sourceTree = "<group>"; };
@@ -133,6 +134,7 @@
 		F845A2F8530217F09CB06254 /* PrompterTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterTheme.swift; sourceTree = "<group>"; };
 		F9A0FA6F735953A7B289C1B7 /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
 		FD09CBFFDAADC16BD7586008 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		"TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -229,6 +231,7 @@
 		9ED766016A3413D27D206A27 /* iSay */ = {
 			isa = PBXGroup;
 			children = (
+				641C03AE384FDBEEE5891AE0 /* Info.plist */,
 				89A8C4DE9831BDB79910CFE5 /* iSay.entitlements */,
 				D4F8B419CD7740DFDE708D91 /* App */,
 				3577CD3309824CDF2F2B1D6A /* Models */,
@@ -288,6 +291,14 @@
 			path = Prompter;
 			sourceTree = "<group>";
 		};
+		"TEMP_7AE605C3-93A2-4920-8F43-F2AC464060C6" /* iSay */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */,
+			);
+			path = iSay;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -337,7 +348,10 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					725F3DC86FC3D5654071550F = {
-						ProvisioningStyle = Automatic;
+						ProvisioningStyle = Manual;
+					};
+					88C68839276A6C75A7560004 = {
+						ProvisioningStyle = Manual;
 					};
 				};
 			};
@@ -523,19 +537,19 @@
 		};
 		64A509A9E43E6892C16FA4A0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = iSay/iSay.entitlements;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iSay/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = iSay;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Andy Legenki";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "iSay shows the teleprompter remote on phones on your Wi-Fi network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "iSay needs this so your phone can control the teleprompter over Wi-Fi.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -549,19 +563,19 @@
 		};
 		71C010A990F68E767C7A31F5 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = iSay/iSay.entitlements;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iSay/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = iSay;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Andy Legenki";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "iSay shows the teleprompter remote on phones on your Wi-Fi network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "iSay needs this so your phone can control the teleprompter over Wi-Fi.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -575,6 +589,7 @@
 		};
 		8DBE5B06D55245B27582E1F0 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;
@@ -592,6 +607,7 @@
 		};
 		DD1D2A6A547893A53EF20472 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_0878B51D-7A25-4F08-B06B-35C8FC97C597" /* Signing.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;

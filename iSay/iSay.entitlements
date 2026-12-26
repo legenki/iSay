@@ -6,6 +6,10 @@
 	<true/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- The phone remote only accepts connections, but over Wi-Fi Network.framework
+	     refuses to open an accepted one without the client entitlement. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
 </dict>

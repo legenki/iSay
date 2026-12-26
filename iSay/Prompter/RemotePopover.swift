@@ -16,10 +16,12 @@ struct RemotePopover: View {
                         .padding(12)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14))
                 }
-                Text("Scan with your iPhone camera.\nYour phone and Mac must be on the same Wi-Fi network.")
+                Text(prompter.remoteAllowed
+                     ? "Scan with your phone’s camera.\nYour phone and Mac must be on the same Wi-Fi network."
+                     : "Your phone can’t connect yet. Allow iSay in System Settings, under Privacy & Security ▸ Local Network.")
                     .font(.monoCallout)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(prompter.remoteAllowed ? .secondary : .primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(url.absoluteString)
                     .font(.monoCaption)

@@ -11,10 +11,14 @@ final class RemoteServer: @unchecked Sendable {
     var onOpen: (@MainActor () -> Void)?
     var onCommand: (@MainActor (String) -> Void)?
     var state: (@MainActor () -> RemoteState)?
+    /// Whether iSay has the Local Network permission. The server starts without it, so a denial
+    /// would otherwise go unnoticed.
+    var onAccess: (@MainActor (Bool) -> Void)?
     let token: String
 
     private let queue = DispatchQueue(label: "iSay.remote")
     private var listener: NWListener?
+    private var browser: NWBrowser?
 
     init(token: String = RemoteServer.makeToken()) {
         self.token = token
@@ -46,6 +50,7 @@ final class RemoteServer: @unchecked Sendable {
             }
             listener.start(queue: queue)
             self.listener = listener
+            requestAccess()
         } catch {
             onReady(nil)
         }
@@ -54,6 +59,37 @@ final class RemoteServer: @unchecked Sendable {
     func stop() {
         listener?.cancel()
         listener = nil
+        browser?.cancel()
+        browser = nil
+    }
+
+    /// Waiting for connections never makes macOS ask for the Local Network permission; looking for
+    /// a Bonjour service does. Nothing is advertised and the results aren't used.
+    private func requestAccess() {
+        let browser = NWBrowser(for: .bonjour(type: "_isay._tcp", domain: nil), using: .tcp)
+        browser.stateUpdateHandler = { [weak self] state in
+            let allowed: Bool
+            switch state {
+            case .ready: allowed = true
+            case .waiting, .failed: allowed = false
+            default: return
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, let browser = self.browser else { return }
+                    self.onAccess?(allowed)
+                    guard !allowed else { return }
+                    // The answer may come any time later, in the alert or in System Settings.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                        guard let self, self.browser === browser else { return }
+                        browser.cancel()
+                        self.requestAccess()
+                    }
+                }
+            }
+        }
+        self.browser = browser
+        browser.start(queue: queue)
     }
 
     // MARK: HTTP
