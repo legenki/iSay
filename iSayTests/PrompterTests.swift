@@ -85,65 +85,52 @@ final class PrompterTests: XCTestCase {
 }
 
 @MainActor
-final class VoicePrompterTests: XCTestCase {
-    func testTextLayoutFindsLinesAndCharacters() {
+final class PrompterLayoutTests: XCTestCase {
+    private let text = "первая строка\nвторая строка\nтретья строка"
+
+    func testLinesAreEvenlySpaced() {
+        let layout = PrompterLayout(), view = PrompterTextNSView()
+        XCTAssertNotNil(view.configure(text: text, fontSize: 40, color: .white, width: 2000, layout: layout))
+        XCTAssertEqual(layout.lines.count, 3)
+        XCTAssertEqual(layout.lines[0].top, 0, accuracy: 0.5)
+        XCTAssertEqual(layout.lines[2].top - layout.lines[1].top, layout.lines[1].top - layout.lines[0].top, accuracy: 0.5)
+        XCTAssertNil(view.configure(text: text, fontSize: 40, color: .white, width: 2000, layout: layout), "nothing changed")
+    }
+
+    /// Bigger text wraps differently, so the same share of the height would be another line.
+    func testTheLineBeingReadStaysWhenTheTextIsLaidOutAgain() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
         let view = PrompterTextNSView()
-        let text = "первая строка\nвторая строка\nтретья строка"
-        let height = view.configure(text: text, fontSize: 40, color: .white, width: 2000,
-                                    highlight: nil, highlightColor: .clear)
-        XCTAssertNotNil(height)
-        let ns = text as NSString
-        let y1 = view.lineTop(for: ns.range(of: "первая"))!
-        let y2 = view.lineTop(for: ns.range(of: "вторая"))!
-        let y3 = view.lineTop(for: ns.range(of: "третья"))!
-        XCTAssertEqual(y1, 0, accuracy: 0.5)
-        XCTAssertGreaterThan(y2, y1)
-        XCTAssertEqual(y3 - y2, y2 - y1, accuracy: 0.5, "lines are evenly spaced")
-        XCTAssertEqual(view.characterIndex(atY: y2), ns.range(of: "вторая").location)
-        XCTAssertNil(view.configure(text: text, fontSize: 40, color: .white, width: 2000,
-                                    highlight: NSRange(location: 0, length: 6), highlightColor: .red),
-                     "highlight alone doesn't relayout")
+        let script = String(repeating: "слово ", count: 60) + "\nконец\n" + String(repeating: "a\n", count: 20)
+        p.load(script)
+        p.contentHeight = view.configure(text: script, fontSize: 30, color: .white, width: 600, layout: p.layout)!
+        let end = p.layout.lines.count - 21   // "конец", counted from the bottom
+        p.offset = p.layout.lines[end].top
+        p.contentHeight = view.configure(text: script, fontSize: 60, color: .white, width: 600, layout: p.layout)!
+        XCTAssertEqual(p.offset, p.layout.lines[p.layout.lines.count - 21].top, accuracy: 0.5)
     }
 
-    func testVoiceModeUsesVoicePace() {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let speech = SpeechController(defaults: defaults)
-        let p = PrompterController(speech: speech, defaults: defaults)
-        p.voiceMode = true
-        speech.wpm = 200
-        XCTAssertEqual(p.effectiveWPM, 200)
-        p.faster()
-        XCTAssertEqual(speech.wpm, 210)
-        XCTAssertEqual(p.wpm, 210, "pace is remembered for the next start")
-        p.voiceMode = false
-        XCTAssertEqual(p.effectiveWPM, 210)
-        XCTAssertFalse(PrompterController(defaults: defaults).isVoiced, "no voice without a speech engine")
+    func testOnlyTheLineAtTheReadingPositionIsBright() {
+        let lines = (0..<3).map { PrompterLayout.Line(top: CGFloat($0) * 50, height: 50) }
+        let shown = lines.map { PrompterLayout.emphasis(of: $0, at: 75, past: 0.3, next: 0.6) }
+        XCTAssertEqual(shown[0], 0.3, accuracy: 0.001)
+        XCTAssertEqual(shown[1], 1, accuracy: 0.001)
+        XCTAssertEqual(shown[2], 0.6, accuracy: 0.001)
     }
 
-    func testPauseResumeAndCloseControlTheVoice() {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let speech = SpeechController(defaults: defaults)
-        let p = PrompterController(speech: speech, defaults: defaults)
-        p.voiceMode = true
+    func testPaceAndPause() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
         p.countdownEnabled = false
-        p.load("Первая фраза для проверки. Вторая фраза для проверки.")
-        p.contentHeight = 200
-
+        p.load("a b c")
+        p.contentHeight = 300
+        p.wpm = 295
+        p.faster()
+        XCTAssertEqual(p.wpm, 300)
         p.begin()
         XCTAssertEqual(p.phase, .running)
-        XCTAssertEqual(speech.state, .speaking)
-        XCTAssertEqual(speech.spokenText, p.text)
-
         p.togglePause()
         XCTAssertEqual(p.phase, .paused)
-        XCTAssertEqual(speech.state, .paused)
-
-        p.togglePause()
-        XCTAssertEqual(p.phase, .running)
-        XCTAssertEqual(speech.state, .speaking)
-
         p.close()
         XCTAssertEqual(p.phase, .idle)
-        XCTAssertEqual(speech.state, .idle)
     }
 }

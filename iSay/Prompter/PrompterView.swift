@@ -25,7 +25,8 @@ struct PrompterView: View {
                 script(width: width, bandY: geo.size.height * bandFraction, colors: colors)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                     .clipped()
-                    .mask { readingMask(bandY: geo.size.height * bandFraction, height: geo.size.height) }
+                    .mask { lineMask(bandY: geo.size.height * bandFraction) }
+                    .mask { edgeMask(height: geo.size.height) }
 
                 if case .countdown(let n) = prompter.phase { countdown(n, colors: colors) }
 
@@ -70,8 +71,6 @@ struct PrompterView: View {
                          monoFont: prompter.monoFont,
                          color: NSColor(colors.foreground),
                          width: width,
-                         highlight: prompter.spokenRange,
-                         highlightColor: NSColor(colors.highlight),
                          layout: prompter.layout,
                          onHeight: { prompter.contentHeight = $0 })
             .padding(.bottom, 400)
@@ -80,24 +79,34 @@ struct PrompterView: View {
             .offset(y: bandY - prompter.offset)
     }
 
-    /// Full strength on the line to read, faded above and below it, gone under the window
-    /// buttons and the status line.
-    private func readingMask(bandY: CGFloat, height: CGFloat) -> some View {
-        let past = prompter.focusBand ? 0.3 : 1.0
-        let next = prompter.focusBand ? 0.6 : 1.0
-        // Between the descenders of one line and the ascenders of the next.
-        let top = bandY + prompter.fontSize * 0.06
-        let bottom = bandY + prompter.fontSize * 1.48
+    /// Full strength on the line to read, fainter on the lines before and after it.
+    private func lineMask(bandY: CGFloat) -> some View {
+        let offset = prompter.offset
+        let focus = prompter.focusBand
+        let lines = prompter.contentHeight > 0 ? prompter.layout.lines : []
+        return Canvas { context, size in
+            guard focus, !lines.isEmpty else {
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+                return
+            }
+            for line in lines {
+                let y = bandY - offset + line.top
+                guard y < size.height, y + line.height > 0 else { continue }
+                let opacity = PrompterLayout.emphasis(of: line, at: offset, past: 0.3, next: 0.6)
+                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: line.height)),
+                             with: .color(.black.opacity(opacity)))
+            }
+        }
+    }
+
+    /// The script is gone under the window buttons and the status line.
+    private func edgeMask(height: CGFloat) -> some View {
         let end = height - statusHeight
         func stop(_ opacity: Double, _ y: CGFloat) -> Gradient.Stop {
             .init(color: .black.opacity(opacity), location: min(max(y / max(height, 1), 0), 1))
         }
-        return LinearGradient(stops: [
-            stop(0, 0), stop(0, 28), stop(past, 56),
-            stop(past, max(56, top - 6)), stop(1, max(56, top + 2)),
-            stop(1, bottom - 2), stop(next, bottom + 6),
-            stop(next, max(bottom + 6, end - 56)), stop(0, max(bottom + 6, end)), stop(0, height),
-        ], startPoint: .top, endPoint: .bottom)
+        return LinearGradient(stops: [stop(0, 0), stop(0, 36), stop(1, 64), stop(1, end - 56), stop(0, end), stop(0, height)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     private func countdown(_ n: Int, colors: PrompterColors) -> some View {
@@ -160,6 +169,7 @@ struct PrompterStatus: View {
         HStack(spacing: 20) {
             Button { prompter.togglePause() } label: {
                 Image(systemName: symbol).font(.system(size: 16, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -168,7 +178,7 @@ struct PrompterStatus: View {
 
             PixelProgress(value: prompter.phase == .finished ? 1 : prompter.progress)
 
-            Text(paceShown ? "\(Int(prompter.effectiveWPM)) wpm" : "\(TextStats.format(prompter.remaining)) left")
+            Text(paceShown ? "\(Int(prompter.wpm)) wpm" : "\(TextStats.format(prompter.remaining)) left")
                 .monospacedDigit().fixedSize()
 
             if showsExit {
@@ -181,7 +191,7 @@ struct PrompterStatus: View {
         }
         .buttonStyle(.plain)
         .font(.mono(14))
-        .onChange(of: prompter.effectiveWPM) {
+        .onChange(of: prompter.wpm) {
             paceShown = true
             paceTask?.cancel()
             paceTask = Task {

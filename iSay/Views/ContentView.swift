@@ -27,15 +27,21 @@ struct ContentView: View {
                 } else {
                     switch mode {
                     case .voices:
-                        VoicesView(mode: $mode, text: $text, favorites: favoritesBinding,
+                        VoicesView(text: $text, favorites: favoritesBinding,
                                    selection: selection, stageWidth: stageWidth).transition(.opacity)
                     case .prompter:
-                        TeleprompterView(mode: $mode, selection: selection,
+                        TeleprompterView(selection: selection,
                                          stageWidth: stageWidth, start: startPrompter).transition(.opacity)
                     }
+                    ModeBar(mode: $mode, stage: stageColor)
+                        .padding(.leading, stageWidth)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .transition(.opacity)
                 }
             }
         }
+        // Shows through while the modes cross-fade, so the page stays as light as it is.
+        .background(Paper.sheet)
         // The stage and the prompter run up under the title bar.
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.25), value: prompter.isPresented)
@@ -50,7 +56,7 @@ struct ContentView: View {
         .onChange(of: store.selectedID) { selection.offsets = nil }
         .environment(\.writerHooks, writerHooks)
         .sheet(isPresented: Binding(get: { writer.job != nil }, set: { if !$0 { writer.cancel() } })) {
-            WriterPreviewSheet(canMakeDraft: mode == .prompter, onReplace: commitWriter, onNewDraft: { commit in
+            WriterPreviewSheet(isScript: mode == .prompter, onReplace: commitWriter, onNewDraft: { commit in
                 store.add(text: commit.text)
                 if let code = commit.language { switchVoice(to: code) }
             })
@@ -67,6 +73,15 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: { error in
             Text(error.message)
+        }
+    }
+
+    private var stageColor: Color {
+        switch mode {
+        case .voices:
+            speech.selectedVoice.map { Color(hex: $0.avatar.colors[Int(PixelAvatar.Role.background.rawValue)]) } ?? Paper.background
+        case .prompter:
+            store.selected.map { Color(hex: $0.color) } ?? Paper.background
         }
     }
 
@@ -139,11 +154,8 @@ struct ContentView: View {
         speech.selectedVoiceID = voice.id
     }
 
-    /// Text that Export and “Copy say command” work on in the current mode.
-    private var exportText: String? {
-        let t = mode == .voices ? text : (store.selected?.text ?? "")
-        return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : t
-    }
+    /// Text for Export and “Copy say command”. Only in Voices: a teleprompter script is for you to read.
+    private var exportText: String? { mode == .voices && hasText ? text : nil }
 
     private func openFile() {
         switch TextFilePanel.run() {

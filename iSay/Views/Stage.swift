@@ -22,7 +22,9 @@ enum StageMetrics {
     }
 }
 
-struct Stage<Details: View, Actions: View, Figure: View>: View {
+struct Stage<ID: Hashable, Details: View, Actions: View, Figure: View>: View {
+    /// Who is on the stage; a new one fades in with its color and steps up.
+    let id: ID
     let color: Color
     let title: String
     var subtitle: String?
@@ -34,9 +36,14 @@ struct Stage<Details: View, Actions: View, Figure: View>: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                color
-                figure(StageMetrics.figure(stage: geo.size.width, height: geo.size.height))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                let size = StageMetrics.figure(stage: geo.size.width, height: geo.size.height)
+                ZStack(alignment: .bottom) {
+                    color
+                    RisingFigure(size: size) { figure(size) }
+                }
+                .clipped()
+                .id(id)
+                .transition(.opacity)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.mono(26, .semibold))
@@ -57,6 +64,7 @@ struct Stage<Details: View, Actions: View, Figure: View>: View {
             }
         }
         .foregroundStyle(Paper.outline)
+        .motion(Motion.fade, value: id)
     }
 }
 
@@ -70,7 +78,8 @@ struct PillButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage).imageScale(.small)
-                Text(title)
+                    .contentTransition(.symbolEffect(.replace))
+                Text(title).contentTransition(.opacity)
             }
             .font(.mono(14, .medium))
             .padding(.horizontal, 18)
@@ -84,13 +93,16 @@ struct PillButton: View {
 struct InkButtonStyle<S: Shape>: ButtonStyle {
     let shape: S
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.white)
             .background(Paper.outline, in: shape)
             .contentShape(shape)
-            .opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.75 : 1)
+            .opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -101,7 +113,11 @@ struct PaceButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button("\(Int(wpm)) wpm") { isOpen = true }
+        Button { isOpen = true } label: {
+            Text("\(Int(wpm)) wpm")
+                .contentTransition(.numericText(value: wpm))
+                .motion(Motion.fade, value: Int(wpm))
+        }
             .buttonStyle(.plain)
             .help("Change the speed")
             .accessibilityLabel("Speed, \(Int(wpm)) words per minute")

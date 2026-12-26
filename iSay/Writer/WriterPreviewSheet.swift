@@ -2,12 +2,13 @@ import SwiftUI
 import AVFoundation
 import Translation
 
-/// Before / After for a speech-writer job, with Listen, Try Again and Replace.
+/// Before / After for a speech-writer job, with Listen (in Voices), Try Again and Replace.
 struct WriterPreviewSheet: View {
     @Environment(SpeechWriter.self) private var writer
     @Environment(SpeechController.self) private var speech
     @Environment(\.modeTheme) private var theme
-    let canMakeDraft: Bool
+    /// A teleprompter draft: it can become a new draft, and there's no voice to listen to.
+    let isScript: Bool
     let onReplace: (WriterCommit) -> Void
     let onNewDraft: (WriterCommit) -> Void
     @State private var speaker = PreviewSpeaker()
@@ -92,16 +93,18 @@ struct WriterPreviewSheet: View {
 
     private func buttons(_ job: WriterJob) -> some View {
         HStack {
-            Button { speaker.toggle(listenUtterance(job)) } label: {
-                Label(speaker.isSpeaking ? "Stop" : "Listen", systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill")
+            if !isScript {
+                Button { speaker.toggle(listenUtterance(job)) } label: {
+                    Label(speaker.isSpeaking ? "Stop" : "Listen", systemImage: speaker.isSpeaking ? "stop.fill" : "play.fill")
+                }
+                .disabled(job.result.isEmpty || (job.isWorking && !speaker.isSpeaking))
             }
-            .disabled(job.result.isEmpty || (job.isWorking && !speaker.isSpeaking))
             Spacer()
             Button("Cancel", role: .cancel) { writer.cancel() }
                 .keyboardShortcut(.cancelAction)
             Button("Try Again") { speaker.stop(); writer.retry() }
                 .disabled(job.isWorking)
-            if canMakeDraft {
+            if isScript {
                 Button("As New Draft") { if let c = writer.commit(asNewDraft: true) { onNewDraft(c) } }
                     .disabled(job.phase != .done)
             }

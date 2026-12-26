@@ -16,15 +16,27 @@ final class DraftIconTests: XCTestCase {
         XCTAssertNotNil(px[8 * 16])   // left edge, mid-height: background, not clear
     }
 
-    func testPatternIsMirroredLeftToRight() {
-        let px = DraftIcon(seed: "mirror me").rgb()
-        for y in 0..<16 { for x in 0..<16 { XCTAssertEqual(px[y * 16 + x], px[y * 16 + (15 - x)], "\(x),\(y)") } }
+    func testBlinkClosesBothEyesOnEveryModel() {
+        var seen = Set<DraftIcon.Model>()
+        for n in 0..<60 {
+            let icon = DraftIcon(seed: "seed \(n)")
+            seen.insert(icon.model)
+            let open = icon.rgb(), closed = icon.rgb(.blink)
+            let changed = open.indices.filter { open[$0] != closed[$0] }
+            XCTAssertEqual(changed.count, 2, "\(icon.model)")
+            XCTAssertTrue(changed.allSatisfy { open[$0] == 0x2A2233 })
+        }
+        XCTAssertEqual(seen.count, DraftIcon.Model.allCases.count)
     }
 
-    func testUsesTwoColorsFromTheAvatarPalette() {
-        let icon = DraftIcon(seed: "colors")
-        let used = Set(icon.rgb().compactMap { $0 })
-        XCTAssertEqual(used, [icon.background, icon.ink])
+    func testMascotStandsOnTheEdgeWithRoomAroundIt() {
+        for n in 0..<60 {
+            let icon = DraftIcon(seed: "seed \(n)")
+            let px = icon.rgb()
+            XCTAssertNotEqual(icon.casing, icon.background)
+            XCTAssertTrue((0..<16).contains { px[15 * 16 + $0] == 0x2A2233 }, "\(icon.model) stands")
+            for y in 1..<15 { for x in [0, 15] { if let c = px[y * 16 + x] { XCTAssertEqual(c, icon.background) } } }
+        }
     }
 
     func testDifferentSeedsLookDifferent() {

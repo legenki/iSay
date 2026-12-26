@@ -2,7 +2,7 @@
 
 A native macOS app for the text-to-speech voices already built into your Mac. It has a reader that reads text aloud, a teleprompter and an on-device speech writer.
 
-Each voice is a generated pixel-art character, and each draft has its own pixel icon. Whoever is selected stands on the stage at the left and colors the window; the text is on the right, and the others wait on a shelf below it. Everything else is in the menu bar.
+Each voice is a generated pixel-art character, and each draft gets a little radio or television with a face. Whoever is selected stands on the stage at the left and colors the window; the text is on the right, and the others wait on a shelf below it. Everything else is in the menu bar.
 
 ## Features
 
@@ -16,10 +16,9 @@ Each voice is a generated pixel-art character, and each draft has its own pixel 
 ### Teleprompter
 
 - Drafts are saved automatically. The stage shows the reading time at your pace.
-- The prompter fills the main window with the draft's color; Esc brings the editor back. The line to read is bright and the rest is faded, with a row of pixels for progress. It has a 3‑2‑1 countdown.
+- The prompter fills the main window with the draft's color; Esc brings the editor back. You read, and the text scrolls at the pace you set. The line to read is bright and the rest is faded, with a row of pixels for progress. It has a 3‑2‑1 countdown.
 - The **Teleprompter** menu has the themes, text size, a mirror mode for beam-splitter rigs, and a monospaced or proportional font.
 - Keys: Space pauses, ← → change the speed, ↑ ↓ the text size, ⇧↑ ⇧↓ jump three lines, R restarts, M mirrors, F turns the line focus on or off, T changes the theme.
-- **Read Aloud mode:** a voice reads the script and the scrolling follows the spoken words.
 - **Phone remote:** while the prompter runs, choose Teleprompter ▸ Phone Remote…, scan the QR code and control the prompter from a phone on the same Wi-Fi. Every link carries a random token.
 
 ### Speech Writer
@@ -79,7 +78,7 @@ When you add or remove source files, run `xcodegen generate` again.
 | ⌥⌘→ / ⌥⌘← | Faster / Slower |
 | ⌘N | New Draft |
 | ⌘O | Open Text File… |
-| ⇧⌘E | Export Audio… |
+| ⇧⌘E | Export Audio… (in Voices) |
 | ⌘D | Duplicate Draft |
 
 **In the prompter**
@@ -111,10 +110,6 @@ iSay/
 iSayTests/    unit tests
 docs/         design specs and implementation plans
 ```
-
-## Credits
-
-The draft icon patterns use the algorithm of [minidenticons](https://github.com/laurentpayot/minidenticons) by Laurent Payot (MIT).
 
 ## License
 

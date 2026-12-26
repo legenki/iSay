@@ -118,7 +118,6 @@ private struct PrompterSettings: View {
             }
             LabeledContent("On start:") {
                 VStack(alignment: .leading) {
-                    Toggle("Read aloud", isOn: $prompter.voiceMode)
                     Toggle("3-2-1 countdown", isOn: $prompter.countdownEnabled)
                     Toggle("Focus on the current line", isOn: $prompter.focusBand)
                     Toggle("Mirror text", isOn: $prompter.mirror)

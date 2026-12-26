@@ -5,6 +5,8 @@ enum Shelf {
     static let tile: CGFloat = 48
     static let spacing: CGFloat = 12
     static let height: CGFloat = 57
+    /// The page's side margin.
+    static let margin: CGFloat = 56
 
     /// How many tiles fit in `width`.
     static func capacity(width: CGFloat) -> Int { max(1, Int((width + spacing) / (tile + spacing))) }
@@ -40,12 +42,24 @@ struct ShelfItem<Figure: View>: View {
     let isSelected: Bool
     let select: () -> Void
     @ViewBuilder let figure: Figure
+    @Environment(\.shelfMark) private var mark
 
     var body: some View {
         Button(action: select) {
             VStack(spacing: 6) {
-                figure
-                Rectangle().fill(isSelected ? Paper.outline : .clear).frame(width: Shelf.tile, height: 3)
+                figure.modifier(PixelLift(size: Shelf.tile))
+                ZStack {
+                    Color.clear
+                    // The one mark of the shelf, which slides to whoever is chosen.
+                    if isSelected {
+                        if let mark {
+                            Rectangle().fill(Paper.outline).matchedGeometryEffect(id: "mark", in: mark)
+                        } else {
+                            Rectangle().fill(Paper.outline)
+                        }
+                    }
+                }
+                .frame(width: Shelf.tile, height: 3)
             }
             .contentShape(Rectangle())
         }
@@ -54,6 +68,29 @@ struct ShelfItem<Figure: View>: View {
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
+
+/// Under the pointer a figure stands one of its own pixels higher.
+private struct PixelLift: ViewModifier {
+    let size: CGFloat
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        // The hover area stays put, so the figure can't slip away from the pointer.
+        ZStack {
+            Color.clear
+            content.offset(y: isHovered && !reduceMotion ? -size / CGFloat(PixelAvatar.size) : 0)
+        }
+        .frame(width: size, height: size)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+    }
+}
+
+extension EnvironmentValues {
+    /// Where the shelf's selection mark slides.
+    @Entry var shelfMark: Namespace.ID?
 }
 
 /// A quiet square at the end of the shelf: more, or a new draft.
@@ -77,44 +114,126 @@ struct ShelfButton: View {
     }
 }
 
-/// The right side of the window: the two modes, the text, the shelf.
+/// The right side of the window: the text and the shelf, with room on top for the `ModeBar`.
 struct Page<Content: View, ShelfContent: View>: View {
-    @Binding var mode: AppMode
+    /// Who is chosen on the shelf.
+    let selected: AnyHashable?
     @ViewBuilder let content: Content
     /// Built for the available width.
     @ViewBuilder let shelf: (CGFloat) -> ShelfContent
-
-    static var margin: CGFloat { 56 }
+    @Namespace private var mark
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 18) {
-                ForEach(AppMode.allCases, id: \.self) { m in
-                    Button { mode = m } label: {
-                        // The bold title reserves the width, so switching doesn't nudge the other one.
-                        Text(m.title).fontWeight(.semibold).hidden()
-                            .overlay { Text(m.title).fontWeight(m == mode ? .semibold : .regular) }
-                            .foregroundStyle(m == mode ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(m == .voices ? "Voices (⌘1)" : "Teleprompter (⌘2)")
-                    .accessibilityAddTraits(m == mode ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, Self.margin)
-            .padding(.top, 34)
-
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The text scrolls under the bar and blurs there.
+                .safeAreaInset(edge: .top, spacing: 12) { Color.clear.frame(height: ModeBar.height) }
 
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: Shelf.spacing) { shelf(geo.size.width) }
+                    .environment(\.shelfMark, mark)
+                    .motion(Motion.move, value: selected)
             }
             .frame(height: Shelf.height)
-            .padding(.horizontal, Self.margin)
+            .padding(.horizontal, Shelf.margin)
             .padding(.top, 16).padding(.bottom, 24)
         }
         .background(Paper.sheet)
+    }
+}
+
+/// The glass strip with the mode switch. There is one for both modes, above them, so it holds
+/// still while they change.
+struct ModeBar: View {
+    @Binding var mode: AppMode
+    /// The color of the stage next to it.
+    let stage: Color
+    static let height: CGFloat = 52
+
+    var body: some View {
+        ModeSwitch(mode: $mode, stage: stage)
+            .padding(.horizontal, Shelf.margin)
+            .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+            .background { GlassBar() }
+    }
+}
+
+/// The glass behind the mode switch: the text shows through it, blurred.
+private struct GlassBar: View {
+    var body: some View {
+        if #available(macOS 26, *) {
+            LiquidGlassBar()
+        } else {
+            Rectangle().fill(.ultraThinMaterial).overlay(alignment: .bottom) { BarRule() }
+        }
+    }
+}
+
+@available(macOS 26, *)
+private struct LiquidGlassBar: View {
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        if appearsActive {
+            Color.clear.glassEffect(.regular.tint(Paper.sheet.opacity(0.35)), in: Rectangle())
+        } else {
+            // Behind another app's window, glass turns into a gray slab; plain paper is quieter.
+            Paper.sheet.overlay(alignment: .bottom) { BarRule() }
+        }
+    }
+}
+
+private struct BarRule: View {
+    var body: some View { Paper.rule.opacity(0.5).frame(height: 1) }
+}
+
+/// Voices | Teleprompter, drawn like the system's segmented control and in the system font.
+/// The system's own jumps from one segment to the other; here the capsule slides.
+/// It is glass in the color of the stage, so it changes with the voice or the draft.
+struct ModeSwitch: View {
+    @Binding var mode: AppMode
+    let stage: Color
+    @Environment(\.controlActiveState) private var activeState
+    private let segment = CGSize(width: 109, height: 28)
+
+    private var isActive: Bool { activeState != .inactive }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AppMode.allCases, id: \.self) { m in
+                Button { mode = m } label: {
+                    Text(m.title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Paper.outline.opacity(m == mode ? 1 : 0.6))
+                        .frame(width: segment.width, height: segment.height)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                // ⌘1 and ⌘2 do this from the keyboard; no focus ring on the capsule.
+                .focusable(false)
+                .help(m == .voices ? "Voices (⌘1)" : "Teleprompter (⌘2)")
+                .accessibilityAddTraits(m == mode ? .isSelected : [])
+            }
+        }
+        .background(alignment: .leading) {
+            thumb
+                .frame(width: segment.width, height: segment.height)
+                .offset(x: CGFloat(AppMode.allCases.firstIndex(of: mode) ?? 0) * segment.width)
+        }
+        .background(stage.opacity(0.22), in: Capsule())
+        .motion(Motion.move, value: mode)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Mode")
+    }
+
+    /// Liquid Glass; a plain color on older systems and in windows behind, where glass goes gray.
+    @ViewBuilder private var thumb: some View {
+        if #available(macOS 26, *), isActive {
+            Color.clear.glassEffect(.regular.tint(stage.opacity(0.75)), in: Capsule())
+        } else {
+            Capsule().fill(stage)
+        }
     }
 }
 
@@ -123,18 +242,22 @@ struct ScriptEditor: View {
     @Binding var text: String
     let selection: EditorSelection
     let placeholder: String
+    @FocusState private var isFocused: Bool
 
     /// Lines stay readable in a wide window: about 80 characters.
     static let maxWidth: CGFloat = 900
 
     var body: some View {
         SelectableTextEditor(text: $text, selection: selection)
+            // Ready to type; otherwise the window focuses its first button and rings it.
+            .focused($isFocused)
+            .onAppear { isFocused = true }
             .font(.mono(16))
             .lineSpacing(9)
             .scrollContentBackground(.hidden)
             // TextEditor insets its text by 5 pt.
             .scrollIndicators(.never)
-            .padding(.horizontal, 51).padding(.top, 24)
+            .padding(.horizontal, 51)
             .frame(maxWidth: ScriptEditor.maxWidth)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topLeading) {
@@ -142,7 +265,7 @@ struct ScriptEditor: View {
                     Text(placeholder)
                         .font(.mono(16))
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 56).padding(.top, 24)
+                        .padding(.horizontal, 56)
                         .allowsHitTesting(false)
                 }
             }

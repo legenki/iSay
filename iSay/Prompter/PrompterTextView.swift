@@ -1,40 +1,48 @@
 import SwiftUI
 import AppKit
 
-/// Knows where each part of the laid-out text is, so scrolling can follow the spoken word.
+/// Where the script's lines are, for highlighting the line to read and for keeping the place
+/// when the text is laid out again.
 @MainActor
 final class PrompterLayout {
-    fileprivate weak var view: PrompterTextNSView?
+    struct Line: Equatable { let top: CGFloat, height: CGFloat }
 
-    /// Top of the line that contains `range`, in points from the top of the text.
-    func y(for range: NSRange) -> CGFloat? { view?.lineTop(for: range) }
+    fileprivate(set) var lines: [Line] = []
+    /// How far the text has scrolled; kept current by the controller.
+    var position: CGFloat = 0
+    /// The same place in the text after a new layout, until the controller takes it.
+    fileprivate var movedPosition: CGFloat?
 
-    /// Character index of the text at a vertical position.
-    func characterIndex(atY y: CGFloat) -> Int? { view?.characterIndex(atY: y) }
+    func takeMovedPosition() -> CGFloat? {
+        defer { movedPosition = nil }
+        return movedPosition
+    }
+
+    /// How strongly a line shows: 1 for the line at the reading position, `past` above it and
+    /// `next` below. Lines trade places over a short stretch, so whole lines fade, never half of one.
+    static func emphasis(of line: Line, at position: CGFloat, past: Double, next: Double) -> Double {
+        guard line.height > 0 else { return next }
+        let d = Double((position - line.top) / line.height)   // 0 when it arrives, 1 when it's read
+        func ramp(_ x: Double) -> Double { min(1, max(0, (x + 0.12) / 0.24)) }
+        return next + (1 - next) * ramp(d) - (1 - past) * ramp(d - 1)
+    }
 }
 
-/// The teleprompter's text, drawn with TextKit so word positions are exact.
+/// The teleprompter's text, drawn with TextKit so line positions are exact.
 struct PrompterTextView: NSViewRepresentable {
     let text: String
     let fontSize: CGFloat
     var monoFont = true
     let color: NSColor
     let width: CGFloat
-    let highlight: NSRange?
-    let highlightColor: NSColor
     let layout: PrompterLayout
     let onHeight: (CGFloat) -> Void
 
-    func makeNSView(context: Context) -> PrompterTextNSView {
-        let view = PrompterTextNSView()
-        layout.view = view
-        return view
-    }
+    func makeNSView(context: Context) -> PrompterTextNSView { PrompterTextNSView() }
 
     func updateNSView(_ view: PrompterTextNSView, context: Context) {
-        layout.view = view
-        let height = view.configure(text: text, fontSize: fontSize, monoFont: monoFont, color: color, width: width,
-                                    highlight: highlight, highlightColor: highlightColor)
+        let height = view.configure(text: text, fontSize: fontSize, monoFont: monoFont, color: color,
+                                    width: width, layout: layout)
         if let height { DispatchQueue.main.async { onHeight(height) } }
     }
 
@@ -48,8 +56,6 @@ final class PrompterTextNSView: NSView {
     private let layoutManager = NSLayoutManager()
     private let container = NSTextContainer()
     private var key = ""
-    private var highlight: NSRange?
-    private var highlightColor = NSColor.clear
     private(set) var contentHeight: CGFloat = 0
 
     override var isFlipped: Bool { true }
@@ -65,66 +71,55 @@ final class PrompterTextNSView: NSView {
 
     /// Applies the content; returns the new height when the layout changed.
     func configure(text: String, fontSize: CGFloat, monoFont: Bool = true, color: NSColor, width: CGFloat,
-                   highlight: NSRange?, highlightColor: NSColor) -> CGFloat? {
-        var relaid: CGFloat?
+                   layout: PrompterLayout) -> CGFloat? {
         let newKey = "\(text.hashValue)|\(fontSize)|\(monoFont)|\(color)|\(width)"
-        if newKey != key {
-            key = newKey
-            let style = NSMutableParagraphStyle()
-            style.lineSpacing = fontSize * 0.3
-            storage.setAttributedString(NSAttributedString(string: text, attributes: [
-                .font: monoFont ? NSFont.monospacedSystemFont(ofSize: fontSize, weight: .medium) : NSFont.systemFont(ofSize: fontSize, weight: .medium),
-                .foregroundColor: color,
-                .paragraphStyle: style,
-            ]))
-            container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
-            layoutManager.ensureLayout(for: container)
-            contentHeight = ceil(layoutManager.usedRect(for: container).height)
-            invalidateIntrinsicContentSize()
-            relaid = contentHeight
-            needsDisplay = true
+        guard newKey != key else { return nil }
+        key = newKey
+        // The first character of the line being read, and how far into that line the scroll is.
+        let place = storage.string == text ? self.place(at: layout.position) : nil
+
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = fontSize * 0.3
+        storage.setAttributedString(NSAttributedString(string: text, attributes: [
+            .font: monoFont ? NSFont.monospacedSystemFont(ofSize: fontSize, weight: .medium) : NSFont.systemFont(ofSize: fontSize, weight: .medium),
+            .foregroundColor: color,
+            .paragraphStyle: style,
+        ]))
+        container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        layoutManager.ensureLayout(for: container)
+        contentHeight = ceil(layoutManager.usedRect(for: container).height)
+
+        var lines: [PrompterLayout.Line] = []
+        layoutManager.enumerateLineFragments(forGlyphRange: layoutManager.glyphRange(for: container)) { rect, _, _, _, _ in
+            lines.append(.init(top: rect.minY, height: rect.height))
         }
-        if highlight != self.highlight || highlightColor != self.highlightColor {
-            self.highlight = highlight
-            self.highlightColor = highlightColor
-            needsDisplay = true
+        layout.lines = lines
+        layout.movedPosition = place.map { place in
+            let rect = lineRect(at: place.character)
+            return rect.minY + place.fraction * rect.height
         }
-        return relaid
+        invalidateIntrinsicContentSize()
+        needsDisplay = true
+        return contentHeight
     }
 
     override var intrinsicContentSize: NSSize { NSSize(width: container.size.width, height: contentHeight) }
 
     override func draw(_ dirtyRect: NSRect) {
-        if let range = validRange(highlight) {
-            let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-            layoutManager.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                                                  in: container) { rect, _ in
-                let font = (self.storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont)
-                let h = (font?.ascender ?? rect.height) - (font?.descender ?? 0)
-                let r = NSRect(x: rect.minX - 6, y: rect.minY - 2, width: rect.width + 12, height: h + 6)
-                self.highlightColor.setFill()
-                NSBezierPath(roundedRect: r, xRadius: 8, yRadius: 8).fill()
-            }
-        }
         let glyphs = layoutManager.glyphRange(forBoundingRect: dirtyRect, in: container)
         layoutManager.drawBackground(forGlyphRange: glyphs, at: .zero)
         layoutManager.drawGlyphs(forGlyphRange: glyphs, at: .zero)
     }
 
-    func lineTop(for range: NSRange) -> CGFloat? {
-        guard let range = validRange(range) else { return nil }
-        let glyph = layoutManager.glyphIndexForCharacter(at: range.location)
-        return layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
-    }
-
-    func characterIndex(atY y: CGFloat) -> Int? {
-        guard storage.length > 0 else { return nil }
+    private func place(at y: CGFloat) -> (character: Int, fraction: CGFloat)? {
+        guard storage.length > 0, y < contentHeight else { return nil }
         let glyph = layoutManager.glyphIndex(for: CGPoint(x: 1, y: max(0, y) + 1), in: container)
-        return layoutManager.characterIndexForGlyph(at: glyph)
+        let character = layoutManager.characterIndexForGlyph(at: glyph)
+        let rect = lineRect(at: character)
+        return (character, rect.height > 0 ? min(1, max(0, (y - rect.minY) / rect.height)) : 0)
     }
 
-    private func validRange(_ range: NSRange?) -> NSRange? {
-        guard let range, range.location != NSNotFound, NSMaxRange(range) <= storage.length, range.length > 0 else { return nil }
-        return range
+    private func lineRect(at character: Int) -> NSRect {
+        layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: character), effectiveRange: nil)
     }
 }

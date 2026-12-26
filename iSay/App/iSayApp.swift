@@ -12,7 +12,7 @@ struct iSayApp: App {
         NSApplication.shared.appearance = NSAppearance(named: .aqua)
         let speech = SpeechController()
         _speech = State(initialValue: speech)
-        _prompter = State(initialValue: PrompterController(speech: speech))
+        _prompter = State(initialValue: PrompterController())
         _writer = State(initialValue: SpeechWriter(model: TextModels.system()))
         // One window with modes; tabs would only duplicate it.
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -28,6 +28,7 @@ struct iSayApp: App {
                 .environment(\.locale, .ui)
                 .font(.monoBody)
                 .frame(minWidth: 900, minHeight: 540)
+                .roomyTitleBar()
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1080, height: 720)

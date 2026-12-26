@@ -4,7 +4,6 @@ import SwiftUI
 /// Voices: the character on the stage, the text to read, and the other characters on the shelf.
 struct VoicesView: View {
     @Environment(SpeechController.self) private var speech
-    @Binding var mode: AppMode
     @Binding var text: String
     @Binding var favorites: Set<String>
     let selection: EditorSelection
@@ -16,7 +15,7 @@ struct VoicesView: View {
     var body: some View {
         HStack(spacing: 0) {
             stage.frame(width: stageWidth)
-            Page(mode: $mode) { script } shelf: { shelf(width: $0) }
+            Page(selected: speech.selectedVoiceID) { script } shelf: { shelf(width: $0) }
         }
     }
 
@@ -24,7 +23,8 @@ struct VoicesView: View {
 
     @ViewBuilder private var stage: some View {
         if let voice = speech.selectedVoice {
-            Stage(color: Color(hex: voice.avatar.colors[Int(PixelAvatar.Role.background.rawValue)]),
+            Stage(id: voice.id,
+                  color: Color(hex: voice.avatar.colors[Int(PixelAvatar.Role.background.rawValue)]),
                   title: voice.name,
                   subtitle: isNameShared(voice) ? voice.languageName : nil) {
                 PaceButton(wpm: Bindable(speech).wpm, range: SpeechRate.minWPM...SpeechRate.maxWPM)
@@ -47,24 +47,29 @@ struct VoicesView: View {
         }
     }
 
-    @ViewBuilder private var buttons: some View {
-        if speech.state == .idle {
-            PillButton(title: "Read", systemImage: "play.fill") { speech.speak(text) }
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .help("Read the text aloud (⌘↩)")
-        } else {
-            PillButton(title: speech.state == .paused ? "Resume" : "Pause",
-                       systemImage: speech.state == .paused ? "play.fill" : "pause.fill") { speech.togglePause() }
-                .keyboardShortcut(.space, modifiers: [])
-                .help("Pause or resume (Space)")
-            Button { speech.stop() } label: {
-                Image(systemName: "stop.fill").imageScale(.small).frame(width: 40, height: 40)
+    private var buttons: some View {
+        let state = speech.state
+        return HStack(spacing: 10) {
+            // One button all along, so Read turns into Pause in place.
+            PillButton(title: state == .idle ? "Read" : state == .paused ? "Resume" : "Pause",
+                       systemImage: state == .speaking ? "pause.fill" : "play.fill") {
+                state == .idle ? speech.speak(text) : speech.togglePause()
             }
-            .buttonStyle(InkButtonStyle(shape: Circle()))
-            .keyboardShortcut(.cancelAction)
-            .help("Stop (Esc)")
-            .accessibilityLabel("Stop")
+            .keyboardShortcut(state == .idle ? nil : KeyboardShortcut(.space, modifiers: []))
+            .disabled(state == .idle && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .help(state == .idle ? "Read the text aloud (⌘↩)" : "Pause or resume (Space)")
+            if state != .idle {
+                Button { speech.stop() } label: {
+                    Image(systemName: "stop.fill").imageScale(.small).frame(width: 40, height: 40)
+                }
+                .buttonStyle(InkButtonStyle(shape: Circle()))
+                .keyboardShortcut(.cancelAction)
+                .help("Stop (Esc)")
+                .accessibilityLabel("Stop")
+                .transition(.offset(x: -16).combined(with: .opacity))
+            }
         }
+        .motion(Motion.move, value: state)
     }
 
     /// The same character often speaks several languages; then the name alone isn't enough.
@@ -122,7 +127,7 @@ struct HighlightedTextView: View {
                 .font(.mono(16))
                 .lineSpacing(8)   // Text adds a point the editor doesn't, so lines stay put
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 56).padding(.vertical, 24)
+                .padding(.horizontal, 56).padding(.bottom, 24)
                 .frame(maxWidth: ScriptEditor.maxWidth, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)

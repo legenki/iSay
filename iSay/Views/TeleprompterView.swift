@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// Teleprompter: the draft's icon on the stage, its script, and the other drafts on the shelf.
+/// Teleprompter: the draft's mascot on the stage, its script, and the other drafts on the shelf.
 struct TeleprompterView: View {
     @Environment(DraftStore.self) private var store
     @Environment(PrompterController.self) private var prompter
     @Environment(\.undoManager) private var undoManager
-    @Binding var mode: AppMode
     let selection: EditorSelection
     let stageWidth: CGFloat
     let start: () -> Void
@@ -14,14 +13,14 @@ struct TeleprompterView: View {
     var body: some View {
         HStack(spacing: 0) {
             stage.frame(width: stageWidth)
-            Page(mode: $mode) { script } shelf: { shelf(width: $0) }
+            Page(selected: store.selectedID) { script } shelf: { shelf(width: $0) }
         }
     }
 
     @ViewBuilder private var stage: some View {
         if let draft = store.selected {
             let stats = TextStats(draft.text)
-            Stage(color: Color(hex: draft.color), title: draft.title) {
+            Stage(id: draft.id, color: Color(hex: draft.color), title: draft.title) {
                 PaceButton(wpm: Bindable(prompter).wpm, range: PrompterController.wpmRange)
                 ReadingTime(seconds: stats.duration(atWPM: prompter.wpm))
             } actions: {
@@ -29,7 +28,7 @@ struct TeleprompterView: View {
                     .disabled(stats.words == 0)
                     .help("Start the teleprompter (⌘↩)")
             } figure: { size in
-                DraftIconView(draft: draft, size: size)
+                DraftIconView(draft: draft, size: size, blinks: true)
             }
         } else {
             Paper.background

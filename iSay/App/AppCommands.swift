@@ -46,48 +46,51 @@ struct AppCommands: Commands {
             Divider()
         }
         CommandMenu("Playback") {
-            PlaybackMenuItems(speech: speech, actions: actions)
+            PlaybackMenuItems(speech: speech, prompter: prompter, actions: actions)
         }
         CommandMenu("Teleprompter") {
-            PrompterMenuItems(prompter: prompter, speech: speech)
+            PrompterMenuItems(prompter: prompter)
         }
     }
 }
 
-/// A view, so the titles and enabled states follow the speech state live.
+/// A view, so the titles and enabled states follow the speech and prompter state live.
 private struct PlaybackMenuItems: View {
     let speech: SpeechController
+    let prompter: PrompterController
     let actions: AppActions?
 
+    private var isPrompter: Bool { actions?.mode == .prompter }
+    private var isActive: Bool { isPrompter ? prompter.isPresented : speech.state != .idle }
+    private var isPaused: Bool { isPrompter ? prompter.phase == .paused : speech.state == .paused }
+
     var body: some View {
-        Button(actions?.mode == .prompter ? "Start Teleprompter" : "Read Aloud") { actions?.primary?() }
+        Button(isPrompter ? "Start Teleprompter" : "Read Aloud") { actions?.primary?() }
             .keyboardShortcut(.return)
-            .disabled(actions?.primary == nil || speech.state != .idle)
-        Button(speech.state == .paused ? "Resume" : "Pause") { speech.togglePause() }
+            .disabled(actions?.primary == nil || isActive)
+        Button(isPaused ? "Resume" : "Pause") { isPrompter ? prompter.togglePause() : speech.togglePause() }
             .keyboardShortcut("p", modifiers: [.command, .option])
-            .disabled(speech.state == .idle)
-        Button("Stop") { speech.stop() }
+            .disabled(!isActive)
+        Button("Stop") { isPrompter ? prompter.dismiss() : speech.stop() }
             .keyboardShortcut(".")
-            .disabled(speech.state == .idle)
+            .disabled(!isActive)
         Divider()
-        Button("Faster") { speech.wpm = min(speech.wpm + 10, SpeechRate.maxWPM) }
+        Button("Faster") { isPrompter ? prompter.faster() : setSpeechRate(speech.wpm + 10) }
             .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-            .disabled(speech.wpm >= SpeechRate.maxWPM)
-        Button("Slower") { speech.wpm = max(speech.wpm - 10, SpeechRate.minWPM) }
+            .disabled(isPrompter ? prompter.wpm >= PrompterController.wpmRange.upperBound : speech.wpm >= SpeechRate.maxWPM)
+        Button("Slower") { isPrompter ? prompter.slower() : setSpeechRate(speech.wpm - 10) }
             .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-            .disabled(speech.wpm <= SpeechRate.minWPM)
+            .disabled(isPrompter ? prompter.wpm <= PrompterController.wpmRange.lowerBound : speech.wpm <= SpeechRate.minWPM)
     }
+
+    private func setSpeechRate(_ wpm: Double) { speech.wpm = wpm.clamped(to: SpeechRate.minWPM...SpeechRate.maxWPM) }
 }
 
 /// How the script is shown; the same options as in Settings.
 private struct PrompterMenuItems: View {
     @Bindable var prompter: PrompterController
-    let speech: SpeechController
 
     var body: some View {
-        Toggle(speech.selectedVoice.map { "Read Aloud with \($0.name)" } ?? "Read Aloud", isOn: $prompter.voiceMode)
-            .disabled(prompter.isPresented)
-        Divider()
         Picker("Theme", selection: $prompter.theme) {
             ForEach(PrompterTheme.allCases) { Text($0.title).tag($0) }
         }

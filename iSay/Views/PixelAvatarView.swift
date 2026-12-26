@@ -47,6 +47,14 @@ final class AvatarCache {
     }
 }
 
+extension PixelAvatar {
+    /// A short blink every few seconds, offset per name so figures don't blink in unison.
+    static func isBlinking(at date: Date, name: String) -> Bool {
+        let offset = Double(Palette.hash(name) % 1000) / 1000 * 4
+        return (date.timeIntervalSinceReferenceDate + offset).truncatingRemainder(dividingBy: 4.2) < 0.15
+    }
+}
+
 /// The pixel-art persona of a voice. While the voice speaks, its mouth moves;
 /// large avatars also blink now and then.
 struct PixelAvatarView: View {
@@ -76,9 +84,7 @@ struct PixelAvatarView: View {
             let cycle = PixelAvatar.talkCycle
             return cycle[Int(t / PixelAvatar.talkStep) % cycle.count]
         }
-        // A short blink every few seconds, offset per voice so a list doesn't blink in unison.
-        let offset = Double(Palette.hash(voice.name) % 1000) / 1000 * 4
-        return (t + offset).truncatingRemainder(dividingBy: 4.2) < 0.15 ? .blink : .idle
+        return PixelAvatar.isBlinking(at: date, name: voice.name) ? .blink : .idle
     }
 
     @ViewBuilder

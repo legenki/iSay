@@ -16,19 +16,15 @@ final class PrompterController {
     private(set) var isPresented = false
     private(set) var words = 0
     /// How far the text has scrolled, in points.
-    var offset: CGFloat = 0
+    var offset: CGFloat = 0 { didSet { layout.position = offset } }
 
-    /// Height of the laid-out text. When it changes (font size, window size) the position stays on the
-    /// spoken word's line, or is kept proportionally when nothing is being spoken.
+    /// Height of the laid-out text. When it changes (font size, window size) the same words stay
+    /// at the reading line; without a layout to ask, the position is kept proportionally.
     var contentHeight: CGFloat = 0 {
         didSet {
-            guard oldValue > 0, contentHeight > 0, oldValue != contentHeight else { return }
-            if let range = spokenRange, let y = layout.y(for: range) {
-                target = y
-                offset = y   // also while paused, when no tick would glide there
-            } else {
-                offset *= contentHeight / oldValue
-            }
+            let moved = layout.takeMovedPosition()
+            guard oldValue > 0, contentHeight > 0 else { return }
+            if let moved { offset = moved } else if oldValue != contentHeight { offset *= contentHeight / oldValue }
         }
     }
 
@@ -47,15 +43,9 @@ final class PrompterController {
     var showsRemote = false { didSet { if showsRemote && remoteURL == nil { startRemote() } } }
     /// Show the script in SF Mono, like the rest of the app; off gives the proportional system font.
     var monoFont = true { didSet { save("prompter.monoFont", monoFont) } }
-    /// Read the text aloud with the selected voice and scroll along with the spoken words.
-    var voiceMode = false { didSet { save("prompter.voice", voiceMode) } }
 
-    /// Speech engine used in voice mode (shared with the Voices screen).
-    @ObservationIgnored let speech: SpeechController?
-    /// Positions of words in the laid-out text; set by the view.
+    /// Positions of the lines in the laid-out text; set by the view.
     @ObservationIgnored let layout = PrompterLayout()
-    /// Where the scroll is heading in voice mode (top of the spoken line).
-    @ObservationIgnored private var target: CGFloat = 0
 
     let remote = RemoteServer()
     private(set) var remoteURL: URL?
@@ -66,10 +56,8 @@ final class PrompterController {
     @ObservationIgnored private var lastTick: Date?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
 
-    init(speech: SpeechController? = nil, defaults: UserDefaults = .standard) {
-        self.speech = speech
+    init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        voiceMode = speech != nil && defaults.bool(forKey: "prompter.voice")
         if let v = defaults.object(forKey: "prompter.wpm") as? Double { wpm = v.clamped(to: Self.wpmRange) }
         if let v = defaults.object(forKey: "prompter.fontSize") as? Double { fontSize = v.clamped(to: Self.fontRange) }
         mirror = defaults.bool(forKey: "prompter.mirror")
@@ -85,21 +73,9 @@ final class PrompterController {
     // MARK: Derived values
 
     /// Scrolling speed that matches the chosen reading pace.
-    /// True while the voice is driving the scroll.
-    var isVoiced: Bool { voiceMode && speech != nil }
-
-    /// Pace shown and changed by the controls: the voice's pace in voice mode.
-    var effectiveWPM: Double { isVoiced ? speech!.wpm : wpm }
-
-    /// Range of the word being spoken in `text`, for highlighting.
-    var spokenRange: NSRange? {
-        guard isVoiced, let speech, speech.state != .idle, speech.spokenText == text else { return nil }
-        return speech.spokenRange
-    }
-
     var pointsPerSecond: CGFloat {
-        guard words > 0, contentHeight > 0, effectiveWPM > 0 else { return 0 }
-        let duration = Double(words) / effectiveWPM * 60
+        guard words > 0, contentHeight > 0, wpm > 0 else { return 0 }
+        let duration = Double(words) / wpm * 60
         return contentHeight / duration
     }
 
@@ -114,7 +90,7 @@ final class PrompterController {
         return max(0, (contentHeight - offset) / pps)
     }
 
-    var total: TimeInterval { TextStats(text).duration(atWPM: effectiveWPM) }
+    var total: TimeInterval { TextStats(text).duration(atWPM: wpm) }
 
     // MARK: Control
 
@@ -142,9 +118,7 @@ final class PrompterController {
     }
 
     func begin() {
-        speech?.stop()
         offset = 0
-        target = 0
         if countdownEnabled { runCountdown() } else { run() }
     }
 
@@ -161,7 +135,6 @@ final class PrompterController {
     func pause() {
         countdownTask?.cancel()
         stopTimer()
-        if isVoiced, speech?.state == .speaking { speech?.togglePause() }
         phase = .paused
     }
 
@@ -173,22 +146,12 @@ final class PrompterController {
     func close() {
         countdownTask?.cancel()
         stopTimer()
-        if isVoiced { speech?.stop() }
         phase = .idle
         stopRemote()
     }
 
-    func faster() { changePace(by: 10) }
-    func slower() { changePace(by: -10) }
-
-    private func changePace(by delta: Double) {
-        if isVoiced, let speech {
-            speech.wpm = (speech.wpm + delta).clamped(to: SpeechRate.minWPM...SpeechRate.maxWPM)
-            wpm = speech.wpm.clamped(to: Self.wpmRange)   // remembered for the next start
-        } else {
-            wpm = (wpm + delta).clamped(to: Self.wpmRange)
-        }
-    }
+    func faster() { wpm = (wpm + 10).clamped(to: Self.wpmRange) }
+    func slower() { wpm = (wpm - 10).clamped(to: Self.wpmRange) }
     func bigger() { fontSize = (fontSize + 6).clamped(to: Self.fontRange) }
     func smaller() { fontSize = (fontSize - 6).clamped(to: Self.fontRange) }
 
@@ -196,17 +159,7 @@ final class PrompterController {
     func jump(lines: Int) {
         let lineHeight = fontSize * 1.35
         offset = min(max(0, offset + CGFloat(lines) * lineHeight), contentHeight)
-        target = offset
         if phase == .finished && offset < contentHeight { phase = .paused }
-        // In voice mode the voice continues from the line now in the focus band.
-        // While paused the voice is stopped instead, so resuming starts from the new place.
-        if isVoiced, let speech {
-            if phase == .running, let index = layout.characterIndex(atY: offset) {
-                speech.speak(text, from: index)
-            } else {
-                speech.stop()
-            }
-        }
     }
 
     func handle(_ command: String) {
@@ -257,15 +210,7 @@ final class PrompterController {
     }
 
     private func run() {
-        if phase == .finished || offset >= contentHeight { offset = 0; target = 0 }
-        if isVoiced, let speech {
-            if speech.state == .paused && speech.spokenText == text {
-                speech.togglePause()
-            } else {
-                speech.wpm = wpm.clamped(to: SpeechRate.minWPM...SpeechRate.maxWPM)
-                speech.speak(text, from: layout.characterIndex(atY: offset) ?? 0)
-            }
-        }
+        if phase == .finished || offset >= contentHeight { offset = 0 }
         phase = .running
         lastTick = Date()
         stopTimer()
@@ -280,16 +225,6 @@ final class PrompterController {
         guard phase == .running else { return }
         let dt = now.timeIntervalSince(lastTick ?? now)
         lastTick = now
-        if isVoiced, let speech {
-            // Follow the spoken word: glide towards the top of its line.
-            if let range = spokenRange, let y = layout.y(for: range) { target = y }
-            offset += (target - offset) * CGFloat(min(1, dt * 6))
-            if speech.state == .idle {
-                stopTimer()
-                phase = .finished
-            }
-            return
-        }
         offset += pointsPerSecond * dt
         if contentHeight > 0, offset >= contentHeight {
             offset = contentHeight
