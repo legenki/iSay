@@ -19,9 +19,11 @@
 		172DFCCB4D9A6E50B4A2D44A /* FitToTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C12489075A058E9CA5C6BDE /* FitToTime.swift */; };
 		1B0586FC8EB7593D6387ED15 /* RemoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE224A40DC3A8FA20A20E179 /* RemoteServer.swift */; };
 		1CCA2EF2F0668C77D9ADABB6 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B186B457FC7019F15B8CA74D /* Motion.swift */; };
+		1D94BD01869E51BF4592D622 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B24374138CB4F32F8E162031 /* PrivacyInfo.xcprivacy */; };
 		20DF1EC478421C459FBFC631 /* EditorSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781C9798EFC5CB7EBBA25B98 /* EditorSelection.swift */; };
 		2622A02B4A4E68270A003C8D /* Draft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C29F85B42641175F3849CC8 /* Draft.swift */; };
 		2719E9AF10BB87F9D77F9182 /* SayCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75A9AFF96F4FB831A5A4CA7 /* SayCommand.swift */; };
+		288A6E08F381CBF5275F61C3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B24374138CB4F32F8E162031 /* PrivacyInfo.xcprivacy */; };
 		28A75CD9866BDA1A2E88B351 /* RemotePopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA1848CCB3445FA16B3B1B0 /* RemotePopover.swift */; };
 		2937FC9329153D035B1B1D6D /* Chunker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26BF6B5F097E4C409A869BCA /* Chunker.swift */; };
 		29D85D62C3E76171CF7D8136 /* WriterAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FAE82C24C83C138C647F07A /* WriterAction.swift */; };
@@ -187,6 +189,7 @@
 		ACF6380BAF78DDEF61B2A337 /* iSayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iSayApp.swift; sourceTree = "<group>"; };
 		AE224A40DC3A8FA20A20E179 /* RemoteServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServer.swift; sourceTree = "<group>"; };
 		B186B457FC7019F15B8CA74D /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
+		B24374138CB4F32F8E162031 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B4F3D439A6A3DDEC49A04FCF /* AudioExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioExporter.swift; sourceTree = "<group>"; };
 		B927C1629E51287E4B245492 /* PrompterTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterTextView.swift; sourceTree = "<group>"; };
 		BDA4808C9931DE40005C570A /* SpeechRate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRate.swift; sourceTree = "<group>"; };
@@ -207,7 +210,7 @@
 		F845A2F8530217F09CB06254 /* PrompterTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterTheme.swift; sourceTree = "<group>"; };
 		F9A0FA6F735953A7B289C1B7 /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
 		FD09CBFFDAADC16BD7586008 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -307,6 +310,7 @@
 			isa = PBXGroup;
 			children = (
 				FD09CBFFDAADC16BD7586008 /* Assets.xcassets */,
+				B24374138CB4F32F8E162031 /* PrivacyInfo.xcprivacy */,
 				566F657158DC3C08C30F8D1D /* InfoPlist.strings */,
 			);
 			path = Resources;
@@ -377,10 +381,10 @@
 			path = Prompter;
 			sourceTree = "<group>";
 		};
-		"TEMP_AC853256-7ECC-4A8B-BA2F-8F46CF4967D0" /* iSay */ = {
+		"TEMP_3A1EF11C-F991-437D-B255-5916B45D91A0" /* iSay */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */,
+				"TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */,
 			);
 			path = iSay;
 			sourceTree = "<group>";
@@ -509,6 +513,7 @@
 			files = (
 				FDD45A672B86B5F7B0C9958E /* Assets.xcassets in Resources */,
 				30B2C6675CD77203FCD83712 /* InfoPlist.strings in Resources */,
+				288A6E08F381CBF5275F61C3 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -518,6 +523,7 @@
 			files = (
 				D5B78212A07A3760ECD66141 /* Assets.xcassets in Resources */,
 				B0F4C3159AE5B7CC599F1C02 /* InfoPlist.strings in Resources */,
+				1D94BD01869E51BF4592D622 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -773,7 +779,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -785,7 +791,7 @@
 		};
 		64A509A9E43E6892C16FA4A0 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -811,7 +817,7 @@
 		};
 		6FC9065D9870733367C58C57 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconPad;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -840,7 +846,7 @@
 		};
 		71C010A990F68E767C7A31F5 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -866,7 +872,7 @@
 		};
 		8DBE5B06D55245B27582E1F0 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;
@@ -884,7 +890,7 @@
 		};
 		B600A0384F830486347390EE /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconPad;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -913,7 +919,7 @@
 		};
 		DD1D2A6A547893A53EF20472 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_744732F0-1FA0-46A5-A09B-63E33F8E5928" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_C29DAB8D-47CD-43B0-9918-3531B3D91FE3" /* Signing.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;
@@ -983,7 +989,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
