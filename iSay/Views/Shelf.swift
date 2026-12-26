@@ -114,6 +114,14 @@ struct ShelfButton: View {
     }
 }
 
+extension View {
+    /// The page's one column, in the middle of a wide window: the switch, the text and the shelf
+    /// share its edges. Lines stay readable, about 80 characters.
+    func pageColumn() -> some View {
+        frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity)
+    }
+}
+
 /// The right side of the window: the text and the shelf, with room on top for the `ModeBar`.
 struct Page<Content: View, ShelfContent: View>: View {
     /// Who is chosen on the shelf.
@@ -137,6 +145,7 @@ struct Page<Content: View, ShelfContent: View>: View {
             }
             .frame(height: Shelf.height)
             .padding(.horizontal, Shelf.margin)
+            .pageColumn()
             .padding(.top, 16).padding(.bottom, 24)
         }
         .background(Paper.sheet)
@@ -154,7 +163,8 @@ struct ModeBar: View {
     var body: some View {
         ModeSwitch(mode: $mode, stage: stage)
             .padding(.horizontal, Shelf.margin)
-            .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+            .pageColumn()
+            .frame(height: Self.height)
             .background { GlassBar() }
     }
 }
@@ -244,9 +254,6 @@ struct ScriptEditor: View {
     let placeholder: String
     @FocusState private var isFocused: Bool
 
-    /// Lines stay readable in a wide window: about 80 characters.
-    static let maxWidth: CGFloat = 900
-
     var body: some View {
         SelectableTextEditor(text: $text, selection: selection)
             // Ready to type; otherwise the window focuses its first button and rings it.
@@ -258,8 +265,6 @@ struct ScriptEditor: View {
             // TextEditor insets its text by 5 pt.
             .scrollIndicators(.never)
             .padding(.horizontal, 51)
-            .frame(maxWidth: ScriptEditor.maxWidth)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder)
@@ -269,5 +274,6 @@ struct ScriptEditor: View {
                         .allowsHitTesting(false)
                 }
             }
+            .pageColumn()
     }
 }

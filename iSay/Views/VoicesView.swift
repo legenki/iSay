@@ -128,8 +128,7 @@ struct HighlightedTextView: View {
                 .lineSpacing(8)   // Text adds a point the editor doesn't, so lines stay put
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 56).padding(.bottom, 24)
-                .frame(maxWidth: ScriptEditor.maxWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .pageColumn()
                 .textSelection(.enabled)
         }
         .scrollIndicators(.never)
