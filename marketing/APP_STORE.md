@@ -53,10 +53,10 @@ The first release.
 
 ## Settings
 - Category: Productivity. Secondary: Photo & Video
-- Price: Free
+- Price: Free, every country except mainland China (it asks for a security assessment and an AI filing)
 - Age rating: 4+ (answer No to every question)
 - App Privacy: Data Not Collected
-- Copyright: 2026 Andy Legenki
+- Copyright: 2026 legenki.com
 - Support URL: https://github.com/legenki/iSay/issues
 - Marketing URL: https://github.com/legenki/iSay
 - Privacy Policy URL: https://github.com/legenki/iSay/blob/main/PRIVACY.md
