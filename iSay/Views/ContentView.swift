@@ -176,7 +176,7 @@ struct ContentView: View {
     private func startPrompter() {
         guard let draft = store.selected else { return }
         store.saveNow()
-        prompter.present(draft.text, color: draft.color)
+        prompter.present(draft.text, title: draft.title, color: draft.color, mascot: draft.mascotPNGs)
     }
 
     private var favoritesBinding: Binding<Set<String>> {

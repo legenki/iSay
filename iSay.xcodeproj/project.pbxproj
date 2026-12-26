@@ -31,6 +31,7 @@
 		5A4AB737BA25E90DEE010B35 /* PaperStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24FE48283309340A2FDC3AAB /* PaperStyle.swift */; };
 		5A4F04E0C4CB27871CF2B207 /* Shelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAADBD2C9D0B943218C5D6F8 /* Shelf.swift */; };
 		653037EEF7D0E00F29F13424 /* VoiceMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2A44F6C93901779552127CF /* VoiceMatcher.swift */; };
+		720D00B5311D07266EF1596D /* RemotePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1A5A9269BA02608F65C8AA /* RemotePage.swift */; };
 		8432F14FAAAEFD4A445E2767 /* iSayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF6380BAF78DDEF61B2A337 /* iSayApp.swift */; };
 		86EC8E186356CD34743FAA4E /* WriterLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF0A7BD01CF8E0A88B8FB2 /* WriterLanguage.swift */; };
 		8D6BF5BF1C447430053BDF60 /* PixelAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84EE39C3C3FD7E38995396D /* PixelAvatar.swift */; };
@@ -96,6 +97,7 @@
 		652658F9C9C9AD0ECC7EDDB5 /* SpeechWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechWriter.swift; sourceTree = "<group>"; };
 		6739C3886162CA46A3759EF2 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		6C12489075A058E9CA5C6BDE /* FitToTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitToTime.swift; sourceTree = "<group>"; };
+		6F1A5A9269BA02608F65C8AA /* RemotePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemotePage.swift; sourceTree = "<group>"; };
 		781C9798EFC5CB7EBBA25B98 /* EditorSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorSelection.swift; sourceTree = "<group>"; };
 		7BFC1C900852D48D9CAED8AF /* iSay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iSay.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7C29F85B42641175F3849CC8 /* Draft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Draft.swift; sourceTree = "<group>"; };
@@ -279,6 +281,7 @@
 				B927C1629E51287E4B245492 /* PrompterTextView.swift */,
 				F845A2F8530217F09CB06254 /* PrompterTheme.swift */,
 				E6B92B177BFAE2BBCD30D6CB /* PrompterView.swift */,
+				6F1A5A9269BA02608F65C8AA /* RemotePage.swift */,
 				2AA1848CCB3445FA16B3B1B0 /* RemotePopover.swift */,
 				AE224A40DC3A8FA20A20E179 /* RemoteServer.swift */,
 			);
@@ -396,6 +399,7 @@
 				44851162DAEDABD68AA124D9 /* PrompterTextView.swift in Sources */,
 				3D5D94E107740178EBA01AE0 /* PrompterTheme.swift in Sources */,
 				F3B7BA55CC5195351DD3BC22 /* PrompterView.swift in Sources */,
+				720D00B5311D07266EF1596D /* RemotePage.swift in Sources */,
 				444A7F0BD69440905A10F2F5 /* RemotePopover.swift in Sources */,
 				E1278FBAA3F29F7D578963C4 /* RemoteServer.swift in Sources */,
 				D5D18D1CAF924648096E2F61 /* Repetition.swift in Sources */,

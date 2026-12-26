@@ -31,6 +31,15 @@ struct DraftIconView: View {
 extension Draft {
     /// The color of the mascot's tile (0xRRGGBB), which also colors the stage and the prompter.
     var color: UInt32 { DraftIcon(seed: id.uuidString).background }
+
+    /// The mascot's frames for the phone remote.
+    var mascotPNGs: [Data] {
+        DraftIcon.Frame.allCases.compactMap { frame in
+            DraftIconCache.shared.image(for: id, frame).flatMap {
+                NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:])
+            }
+        }
+    }
 }
 
 /// Mascots are drawn once per draft.

@@ -63,6 +63,8 @@ final class PrompterTests: XCTestCase {
         let t = "abc12345"
         XCTAssertEqual(RemoteServer.route(for: "GET /abc12345/ HTTP/1.1\r\nHost: x\r\n\r\n", token: t), .page)
         XCTAssertEqual(RemoteServer.route(for: "GET /abc12345/cmd/toggle HTTP/1.1\r\n\r\n", token: t), .command("toggle"))
+        XCTAssertEqual(RemoteServer.route(for: "GET /abc12345/state HTTP/1.1\r\n\r\n", token: t), .state)
+        XCTAssertEqual(RemoteServer.route(for: "GET /wrong/state HTTP/1.1\r\n\r\n", token: t), .forbidden)
         XCTAssertEqual(RemoteServer.route(for: "GET /abc12345/cmd/rm-rf HTTP/1.1\r\n\r\n", token: t), .notFound)
         XCTAssertEqual(RemoteServer.route(for: "GET /wrong/cmd/toggle HTTP/1.1\r\n\r\n", token: t), .forbidden)
         XCTAssertEqual(RemoteServer.route(for: "GET / HTTP/1.1\r\n\r\n", token: t), .forbidden)
@@ -77,6 +79,50 @@ final class PrompterTests: XCTestCase {
         let u = try XCTUnwrap(url)
         XCTAssertEqual(u.path, "/tok12345")
         XCTAssertNotNil(u.port)
+    }
+
+    func testRemoteStateDescribesThePrompter() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let draft = Draft(text: "Привет\n" + String(repeating: "слово ", count: 139))
+        p.present(draft.text, title: draft.title, color: 0xBC8E7D, mascot: draft.mascotPNGs)
+        p.wpm = 140
+        p.contentHeight = 1000
+        p.offset = 250
+        XCTAssertEqual(p.remoteState.title, "Привет")
+        XCTAssertEqual(p.remoteState.color, "#BC8E7D")
+        XCTAssertEqual(p.remoteState.mascot.count, 2)
+        XCTAssertEqual(p.remoteState.phase, "idle")
+        XCTAssertEqual(p.remoteState.left, 45)
+        XCTAssertEqual(p.remoteState.progress, 0.25, accuracy: 0.001)
+        p.handle("mirror")
+        p.handle("faster")
+        XCTAssertTrue(p.remoteState.mirror)
+        XCTAssertEqual(p.remoteState.wpm, 150)
+    }
+
+    func testRestartCountsDownAtOnceAndPairingStopsIt() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        defer { p.close() }
+        p.present("один два три")
+        p.handle("restart")
+        XCTAssertEqual(p.remoteState.phase, "countdown")
+        p.showsRemote = true
+        XCTAssertEqual(p.phase, .idle)
+    }
+
+    func testTheScriptWaitsWhileThePhoneIsConnected() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        defer { p.close() }
+        p.countdownEnabled = false
+        p.present("один два три")
+        p.contentHeight = 1000
+        p.begin()
+        XCTAssertEqual(p.phase, .running)
+        p.showsRemote = true
+        XCTAssertEqual(p.phase, .paused)
+        p.remote.onOpen?()
+        XCTAssertFalse(p.showsRemote, "the code goes away once the phone is there")
+        XCTAssertEqual(p.phase, .paused, "and the script starts from the phone")
     }
 
     func testQRCodeImage() {

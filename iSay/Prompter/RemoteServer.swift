@@ -7,7 +7,10 @@ final class RemoteServer: @unchecked Sendable {
     static let commands: Set<String> = ["toggle", "faster", "slower", "bigger", "smaller",
                                         "back", "forward", "restart", "mirror"]
 
-    var onCommand: ((String) -> Void)?
+    /// All three are called on the main thread. Set them before `start`.
+    var onOpen: (@MainActor () -> Void)?
+    var onCommand: (@MainActor (String) -> Void)?
+    var state: (@MainActor () -> RemoteState)?
     let token: String
 
     private let queue = DispatchQueue(label: "iSay.remote")
@@ -57,6 +60,7 @@ final class RemoteServer: @unchecked Sendable {
 
     enum Route: Equatable {
         case page
+        case state
         case command(String)
         case forbidden
         case notFound
@@ -73,6 +77,7 @@ final class RemoteServer: @unchecked Sendable {
         let segments = path.split(separator: "/").map(String.init)
         guard segments.first == token else { return .forbidden }
         if segments.count == 1 { return .page }
+        if segments.count == 2, segments[1] == "state" { return .state }
         if segments.count == 3, segments[1] == "cmd", commands.contains(segments[2]) { return .command(segments[2]) }
         return .notFound
     }
@@ -83,22 +88,36 @@ final class RemoteServer: @unchecked Sendable {
             guard let self, let data, let request = String(data: data, encoding: .utf8) else {
                 conn.cancel(); return
             }
-            let response: (status: String, type: String, body: String)
             switch Self.route(for: request, token: self.token) {
             case .page:
-                response = ("200 OK", "text/html; charset=utf-8", Self.page)
+                Self.send(conn, "200 OK", "text/html; charset=utf-8", Data(RemotePage.html.utf8))
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.onOpen?() } }
+            case .state:
+                self.sendState(conn)
             case .command(let name):
-                DispatchQueue.main.async { self.onCommand?(name) }
-                response = ("200 OK", "text/plain", "ok")
+                self.sendState(conn, after: name)
             case .forbidden:
-                response = ("403 Forbidden", "text/plain", "forbidden")
+                Self.send(conn, "403 Forbidden", "text/plain", Data("forbidden".utf8))
             case .notFound:
-                response = ("404 Not Found", "text/plain", "not found")
+                Self.send(conn, "404 Not Found", "text/plain", Data("not found".utf8))
             }
-            let body = Data(response.body.utf8)
-            let head = "HTTP/1.1 \(response.status)\r\nContent-Type: \(response.type)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-            conn.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
         }
+    }
+
+    /// Runs the command, if any, and answers with the state it led to.
+    private func sendState(_ conn: NWConnection, after command: String? = nil) {
+        DispatchQueue.main.async {
+            let body = MainActor.assumeIsolated {
+                if let command { self.onCommand?(command) }
+                return self.state.flatMap { try? JSONEncoder().encode($0()) }
+            }
+            Self.send(conn, "200 OK", "application/json", body ?? Data("{}".utf8))
+        }
+    }
+
+    private static func send(_ conn: NWConnection, _ status: String, _ type: String, _ body: Data) {
+        let head = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+        conn.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
     }
 
     /// The Mac's IPv4 address on Wi-Fi or Ethernet.
@@ -118,37 +137,4 @@ final class RemoteServer: @unchecked Sendable {
         }
         return (candidates.first { $0.name.hasPrefix("en") } ?? candidates.first)?.ip
     }
-
-    static let page = """
-    <!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-    <meta name="theme-color" content="#1F1A17"><title>iSay · Remote</title>
-    <style>
-    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-    body{margin:0;min-height:100vh;background:#1F1A17;color:#EDE6D6;font:16px -apple-system,system-ui,sans-serif;
-      display:flex;flex-direction:column;padding:20px;gap:14px}
-    h1{font-size:15px;font-weight:600;margin:0 0 4px;opacity:.7;text-align:center;letter-spacing:.04em}
-    button{border:0;border-radius:18px;background:#2C2622;color:#EDE6D6;font:inherit;font-size:18px;padding:18px 8px}
-    button:active{background:#3A322D;transform:scale(.98)}
-    #play{background:#7D6E99;font-size:24px;font-weight:600;padding:44px 8px}
-    #play:active{background:#5F5278}
-    .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    #msg{text-align:center;font-size:13px;opacity:.55;min-height:1em}
-    </style></head><body>
-    <h1>iSay · TELEPROMPTER REMOTE</h1>
-    <button id="play" data-c="toggle">▶︎ ❚❚  Play / Pause</button>
-    <div class="row"><button data-c="back">↑ Back</button><button data-c="forward">↓ Forward</button></div>
-    <div class="row"><button data-c="slower">🐢 Slower</button><button data-c="faster">🐇 Faster</button></div>
-    <div class="row"><button data-c="smaller">A− Smaller</button><button data-c="bigger">A+ Larger</button></div>
-    <div class="row"><button data-c="restart">⟲ Restart</button><button data-c="mirror">⇋ Mirror</button></div>
-    <div id="msg"></div>
-    <script>
-    const msg=document.getElementById('msg');
-    document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
-      fetch('cmd/'+b.dataset.c,{cache:'no-store'}).then(r=>{msg.textContent=r.ok?'':'Error '+r.status})
-        .catch(()=>{msg.textContent='Can’t reach the Mac'});
-      if(navigator.vibrate)navigator.vibrate(10);
-    }));
-    </script></body></html>
-    """
 }

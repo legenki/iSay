@@ -19,7 +19,7 @@ Each voice is a generated pixel-art character, and each draft gets a little radi
 - The prompter fills the main window with the draft's color; Esc brings the editor back. You read, and the text scrolls at the pace you set. The line to read is bright and the rest is faded, with a row of pixels for progress. It has a 3‑2‑1 countdown.
 - The **Teleprompter** menu has the themes, text size, a mirror mode for beam-splitter rigs, and a monospaced or proportional font.
 - Keys: Space pauses, ← → change the speed, ↑ ↓ the text size, ⇧↑ ⇧↓ jump three lines, R restarts, M mirrors, F turns the line focus on or off, T changes the theme.
-- **Phone remote:** while the prompter runs, choose Teleprompter ▸ Phone Remote…, scan the QR code and control the prompter from a phone on the same Wi-Fi. Every link carries a random token.
+- **Phone remote:** while the prompter runs, choose Teleprompter ▸ Phone Remote…, scan the QR code and control the prompter from a phone on the same Wi-Fi. The script waits while you connect. The phone shows the draft's color and mascot, the time left, the pace and the text size. Every link carries a random token.
 
 ### Speech Writer
 

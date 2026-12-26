@@ -38,9 +38,18 @@ final class PrompterController {
     private static let themeKey = "prompter.stageTheme"
     /// The color of the draft being shown (0xRRGGBB).
     private(set) var tile: UInt32 = 0x9BBCB9
+    /// The draft's title and mascot (PNG frames), for the phone.
+    private(set) var title = ""
+    private(set) var mascot: [Data] = []
     var colors: PrompterColors { theme.colors(tile: tile) }
     /// The phone remote's QR code is on screen.
-    var showsRemote = false { didSet { if showsRemote && remoteURL == nil { startRemote() } } }
+    var showsRemote = false {
+        didSet {
+            guard showsRemote else { return }
+            holdForPairing()
+            if remoteURL == nil { startRemote() }
+        }
+    }
     /// Show the script in SF Mono, like the rest of the app; off gives the proportional system font.
     var monoFont = true { didSet { save("prompter.monoFont", monoFont) } }
 
@@ -55,6 +64,7 @@ final class PrompterController {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick: Date?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
+    @ObservationIgnored private var awake: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -65,9 +75,10 @@ final class PrompterController {
         countdownEnabled = defaults.object(forKey: "prompter.countdown") as? Bool ?? true
         monoFont = defaults.object(forKey: "prompter.monoFont") as? Bool ?? true
         theme = PrompterTheme(rawValue: defaults.string(forKey: Self.themeKey) ?? "") ?? .draft
-        remote.onCommand = { [weak self] command in
-            Task { @MainActor in self?.handle(command) }
-        }
+        remote.onCommand = { [weak self] in self?.handle($0) }
+        remote.state = { [weak self] in self?.remoteState ?? RemoteState(title: "", color: "", mascot: [], phase: "idle", left: 0, progress: 0, wpm: 0, size: 0, mirror: false) }
+        // The phone is connected: the code has done its job and would only cover the script.
+        remote.onOpen = { [weak self] in self?.showsRemote = false }
     }
 
     // MARK: Derived values
@@ -104,8 +115,10 @@ final class PrompterController {
     }
 
     /// Shows the prompter in the main window with this script.
-    func present(_ text: String, color: UInt32? = nil) {
+    func present(_ text: String, title: String = "", color: UInt32? = nil, mascot: [Data] = []) {
         load(text)
+        self.title = title
+        self.mascot = mascot
         if let color { tile = color }
         isPresented = true
     }
@@ -118,6 +131,7 @@ final class PrompterController {
     }
 
     func begin() {
+        keepDisplayAwake()
         offset = 0
         if countdownEnabled { runCountdown() } else { run() }
     }
@@ -148,6 +162,26 @@ final class PrompterController {
         stopTimer()
         phase = .idle
         stopRemote()
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
+    }
+
+    /// Nobody touches the Mac while reading, so without this the display would go to sleep.
+    private func keepDisplayAwake() {
+        guard awake == nil else { return }
+        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
+                                                      reason: "The teleprompter is on screen")
+    }
+
+    /// The script waits while the phone is being connected.
+    private func holdForPairing() {
+        switch phase {
+        case .running: pause()
+        case .countdown:
+            countdownTask?.cancel()
+            phase = .idle   // Play counts down again
+        default: break
+        }
     }
 
     func faster() { wpm = (wpm + 10).clamped(to: Self.wpmRange) }
@@ -189,6 +223,19 @@ final class PrompterController {
         }
     }
 
+    var remoteState: RemoteState {
+        let name = switch phase {
+        case .idle: "idle"
+        case .countdown: "countdown"
+        case .running: "running"
+        case .paused: "paused"
+        case .finished: "finished"
+        }
+        return RemoteState(title: title, color: String(format: "#%06X", tile), mascot: mascot.map { $0.base64EncodedString() },
+                           phase: name, left: Int(remaining.rounded()), progress: progress,
+                           wpm: Int(wpm), size: Int(fontSize), mirror: mirror)
+    }
+
     func stopRemote() {
         remote.stop()
         remoteURL = nil
@@ -199,6 +246,7 @@ final class PrompterController {
     private func runCountdown() {
         countdownTask?.cancel()
         stopTimer()
+        phase = .countdown(3)   // at once, so the phone's answer to Restart already says so
         countdownTask = Task { [weak self] in
             for n in stride(from: 3, through: 1, by: -1) {
                 self?.phase = .countdown(n)
