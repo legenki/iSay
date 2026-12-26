@@ -7,14 +7,13 @@ struct VoicesView: View {
     @Binding var text: String
     @Binding var favorites: Set<String>
     let selection: EditorSelection
-    let stageWidth: CGFloat
+    let place: StagePlace
     /// The last voice picked from the full list that has no place of its own on the shelf.
     @AppStorage("shelfGuest") private var guest = ""
     @State private var showsAll = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            stage.frame(width: stageWidth)
+        StageAndPage(place: place) { stage } page: {
             Page(selected: speech.selectedVoiceID) { script } shelf: { shelf(width: $0) }
         }
     }
@@ -60,7 +59,7 @@ struct VoicesView: View {
             .help(state == .idle ? "Read the text aloud (⌘↩)" : "Pause or resume (Space)")
             if state != .idle {
                 Button { speech.stop() } label: {
-                    Image(systemName: "stop.fill").imageScale(.small).frame(width: 40, height: 40)
+                    Image(systemName: "stop.fill").imageScale(.small).frame(width: PillButton.height, height: PillButton.height)
                 }
                 .buttonStyle(InkButtonStyle(shape: Circle()))
                 .keyboardShortcut(.cancelAction)
@@ -109,7 +108,7 @@ struct VoicesView: View {
             }
         }
         ShelfButton(title: "All Voices", systemImage: "ellipsis") { showsAll = true }
-            .popover(isPresented: $showsAll, arrowEdge: .top) { VoicePicker(favorites: $favorites).paperPopover() }
+            .popover(isPresented: $showsAll, arrowEdge: .popoverAbove) { VoicePicker(favorites: $favorites).paperPopover() }
             .onChange(of: selected, initial: true) { _, id in
                 if let id, !base.contains(id) { guest = id }
             }
@@ -120,6 +119,7 @@ struct HighlightedTextView: View {
     let text: String
     let range: NSRange?
     let color: Color
+    @Environment(\.pageMargin) private var margin
 
     var body: some View {
         ScrollView {
@@ -127,7 +127,8 @@ struct HighlightedTextView: View {
                 .font(.mono(16))
                 .lineSpacing(8)   // Text adds a point the editor doesn't, so lines stay put
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 56).padding(.bottom, 24)
+                .padding(.horizontal, margin).padding(.bottom, 24)
+                .padding(.top, ScriptEditor.topInset)
                 .pageColumn()
                 .textSelection(.enabled)
         }

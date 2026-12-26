@@ -1,4 +1,3 @@
-import AppKit
 import AVFoundation
 import SwiftUI
 
@@ -33,17 +32,6 @@ final class AvatarCache {
         guard frames.count == PixelAvatar.Frame.allCases.count else { return nil }
         images[avatar.name] = frames
         return frames[frame.rawValue]
-    }
-
-    /// A crisp, nearest-neighbour NSImage for places that only take images (menus).
-    func nsImage(_ avatar: PixelAvatar, size: CGFloat) -> NSImage {
-        let cg = image(avatar, .idle)
-        return NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
-            guard let cg, let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            ctx.interpolationQuality = .none
-            ctx.draw(cg, in: rect)
-            return true
-        }
     }
 }
 

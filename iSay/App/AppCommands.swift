@@ -20,8 +20,10 @@ struct AppCommands: Commands {
             Button("Export Audio…") { actions?.exportAudio?() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(actions?.exportAudio == nil)
+            #if os(macOS)
             Button("Copy say Command") { actions?.copySayCommand?() }
                 .disabled(actions?.copySayCommand == nil)
+            #endif
             if actions?.mode == .prompter {
                 Divider()
                 Button("Duplicate Draft") { actions?.duplicateDraft?() }
@@ -87,17 +89,21 @@ private struct PlaybackMenuItems: View {
 }
 
 /// How the script is shown; the same options as in Settings.
-private struct PrompterMenuItems: View {
+struct PrompterMenuItems: View {
     @Bindable var prompter: PrompterController
+    /// False where the text size has its own buttons.
+    var showsTextSize = true
 
     var body: some View {
         Picker("Theme", selection: $prompter.theme) {
             ForEach(PrompterTheme.allCases) { Text($0.title).tag($0) }
         }
-        Button("Larger Text") { prompter.bigger() }
-            .keyboardShortcut("+")
-        Button("Smaller Text") { prompter.smaller() }
-            .keyboardShortcut("-")
+        if showsTextSize {
+            Button("Larger Text") { prompter.bigger() }
+                .keyboardShortcut("+")
+            Button("Smaller Text") { prompter.smaller() }
+                .keyboardShortcut("-")
+        }
         Toggle("Monospaced Font", isOn: $prompter.monoFont)
         Divider()
         Toggle("3-2-1 Countdown", isOn: $prompter.countdownEnabled)

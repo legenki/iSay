@@ -300,7 +300,7 @@ final class SpeechWriterTests: XCTestCase {
 
     func testUnavailableReasons() {
         XCTAssertEqual(SpeechWriter(model: nil).unavailableReason(for: .rewriteForListening),
-                       "Requires Apple Intelligence (macOS 26 or later).")
+                       "Requires Apple Intelligence (\(Device.intelligenceSystem) or later).")
         XCTAssertNil(SpeechWriter(model: nil).unavailableReason(for: .spellOut))
         let model = FakeTextModel()
         model.availability = .unavailable("Turn on Apple Intelligence in System Settings.")
@@ -385,6 +385,7 @@ final class WriterUndoTests: XCTestCase {
 
 @MainActor
 final class EditorSelectionTests: XCTestCase {
+    #if os(macOS)
     func testSelectionFollowsTheEditor() {
         let selection = EditorSelection()
         let editor = NSTextView()
@@ -411,6 +412,18 @@ final class EditorSelectionTests: XCTestCase {
         selection.follow(readOnly)
         XCTAssertEqual(selection.offsets, 1..<2)
     }
+    #else
+    func testSelectionIsReadFromTheEditor() {
+        let selection = EditorSelection()
+        let window = UIWindow(), editor = UITextView()
+        window.addSubview(editor)
+        editor.text = "Привет 👋🏽, world"
+        selection.follow(editor)
+        editor.selectedRange = (editor.text as NSString).range(of: "world")
+        XCTAssertEqual(selection.range(in: editor.text).map { String(editor.text[$0]) }, "world")
+        XCTAssertNil(selection.range(in: "Hi"), "another text")
+    }
+    #endif
 
     func testEmptySelectionMeansTheWholeText() {
         let text = "abc"

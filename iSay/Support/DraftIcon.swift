@@ -1,5 +1,5 @@
-import AppKit
 import CoreGraphics
+import Foundation
 
 /// The mascot of a teleprompter draft: a little radio or television with a face, on a tile shaped
 /// and colored like the voice avatars (16 × 16, pixel-rounded corners, the same palette and eyes).

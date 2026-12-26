@@ -73,10 +73,10 @@ final class SpeechWriter {
         case .spellOut:
             return nil
         case .translate:
-            if #available(macOS 15, *) { return nil }
-            return "Translation requires macOS 15 or later."
+            if #available(macOS 15, iOS 18, *) { return nil }
+            return "Translation requires \(Device.translationSystem) or later."
         case .rewriteForListening, .fitToTime:
-            guard let model else { return "Requires Apple Intelligence (macOS 26 or later)." }
+            guard let model else { return "Requires Apple Intelligence (\(Device.intelligenceSystem) or later)." }
             if case .unavailable(let reason) = model.availability { return reason }
             return nil
         }
@@ -230,7 +230,7 @@ final class SpeechWriter {
     /// One request; if the text overflows the context, splits it in two and tries again (twice at most).
     private func stream(_ text: String, instructions: String, prompt: @escaping (String) -> String,
                         depth: Int = 0, onPartial: @escaping (String) -> Void) async throws -> String {
-        guard let model else { throw WriterError.unavailable("Requires Apple Intelligence (macOS 26 or later).") }
+        guard let model else { throw WriterError.unavailable("Requires Apple Intelligence (\(Device.intelligenceSystem) or later).") }
         do {
             var last = ""
             for try await partial in model.stream(instructions: instructions, prompt: prompt(text)) {

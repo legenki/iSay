@@ -19,7 +19,7 @@ protocol TextModel: AnyObject {
 enum TextModels {
     /// Apple's on-device model, or nil before macOS 26.
     @MainActor static func system() -> (any TextModel)? {
-        if #available(macOS 26, *) { return FoundationModelsTextModel() }
+        if #available(macOS 26, iOS 26, *) { return FoundationModelsTextModel() }
         return nil
     }
 }

@@ -17,6 +17,7 @@ struct AppActions {
     /// Reads the text aloud (Voices) or starts the teleprompter (Prompter); nil when there's no text.
     var primary: (() -> Void)?
     var exportAudio: (() -> Void)?
+    /// Mac only: the iPad has no Terminal.
     var copySayCommand: (() -> Void)?
     var duplicateDraft: (() -> Void)?
     var deleteDraft: (() -> Void)?
@@ -45,16 +46,14 @@ extension FocusedValues {
     }
 }
 
-/// Opens a plain-text or RTF file and returns its text.
-@MainActor
-enum TextFilePanel {
-    static func run() -> Result<String, AppError>? {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.plainText, .rtf, .text]
-        panel.allowsMultipleSelection = false
-        panel.message = "Choose a text file"
-        panel.prompt = "Open"
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+/// Reads plain-text and RTF files.
+enum TextFile {
+    static let types: [UTType] = [.plainText, .rtf, .text]
+
+    static func read(_ url: URL) -> Result<String, AppError> {
+        // Files picked on the iPad live outside the app until it asks for them.
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         if url.pathExtension.lowercased() == "rtf",
            let attr = try? NSAttributedString(url: url, options: [:], documentAttributes: nil) {
             return .success(attr.string)
@@ -62,6 +61,21 @@ enum TextFilePanel {
         if let s = try? String(contentsOf: url, encoding: .utf8) { return .success(s) }
         return .failure(AppError(title: "Couldn’t Open File",
                                  message: "“\(url.lastPathComponent)” isn’t UTF-8 text or RTF."))
+    }
+}
+
+#if os(macOS)
+/// Opens a plain-text or RTF file and returns its text.
+@MainActor
+enum TextFilePanel {
+    static func run() -> Result<String, AppError>? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = TextFile.types
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a text file"
+        panel.prompt = "Open"
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return TextFile.read(url)
     }
 }
 
@@ -78,11 +92,7 @@ enum AudioExportPanel {
         panel.allowedContentTypes = [format.contentType]
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        let voice = speech.selectedVoice?.name ?? "iSay"
-        let snippet = String(text.split(whereSeparator: \.isNewline).first?.prefix(30) ?? "")
-            .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-            .trimmingCharacters(in: .whitespaces)
-        panel.nameFieldStringValue = snippet.isEmpty ? voice : "\(voice) — \(snippet)"
+        panel.nameFieldStringValue = ExportFormat.fileName(for: text, voice: speech.selectedVoice?.name)
 
         let accessory = FormatAccessory(selected: format) { new in
             format = new
@@ -129,6 +139,8 @@ extension SayCommand {
         NSPasteboard.general.setString(cmd, forType: .string)
     }
 }
+
+#endif
 
 /// Target object for closure-based undo registration.
 final class UndoProxy: NSObject {

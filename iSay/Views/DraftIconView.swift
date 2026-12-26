@@ -36,7 +36,11 @@ extension Draft {
     var mascotPNGs: [Data] {
         DraftIcon.Frame.allCases.compactMap { frame in
             DraftIconCache.shared.image(for: id, frame).flatMap {
+                #if os(macOS)
                 NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:])
+                #else
+                UIImage(cgImage: $0).pngData()
+                #endif
             }
         }
     }

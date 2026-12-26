@@ -21,7 +21,9 @@ struct RemoteState: Codable, Equatable {
 /// The phone's page: the stage of the Mac window with the draft's color and mascot, and the
 /// controls on a white sheet under it, where the thumb is.
 enum RemotePage {
-    static let html = """
+    static let html = template.replacingOccurrences(of: "%DEVICE%", with: Device.name)
+
+    private static let template = """
     <!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#F6F3EE"><title>iSay Remote</title>
@@ -102,7 +104,7 @@ enum RemotePage {
     }
     function lost(){
       document.body.classList.add('off');
-      $('sub').textContent='Can’t reach the Mac. If you closed the teleprompter, start it and scan the new code.';
+      $('sub').textContent='Can’t reach the %DEVICE%. If you closed the teleprompter, start it and scan the new code.';
     }
     async function call(path){
       const n=++sent, c=new AbortController(), t=setTimeout(()=>c.abort(),2500);

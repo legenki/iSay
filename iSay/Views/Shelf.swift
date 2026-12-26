@@ -5,8 +5,6 @@ enum Shelf {
     static let tile: CGFloat = 48
     static let spacing: CGFloat = 12
     static let height: CGFloat = 57
-    /// The page's side margin.
-    static let margin: CGFloat = 56
 
     /// How many tiles fit in `width`.
     static func capacity(width: CGFloat) -> Int { max(1, Int((width + spacing) / (tile + spacing))) }
@@ -130,13 +128,15 @@ struct Page<Content: View, ShelfContent: View>: View {
     /// Built for the available width.
     @ViewBuilder let shelf: (CGFloat) -> ShelfContent
     @Namespace private var mark
+    @Environment(\.pageMargin) private var margin
+    @Environment(\.barInset) private var barInset
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The text scrolls under the bar and blurs there.
-                .safeAreaInset(edge: .top, spacing: 12) { Color.clear.frame(height: ModeBar.height) }
+                .safeAreaInset(edge: .top, spacing: 12) { Color.clear.frame(height: barInset + ModeBarMetrics.height) }
 
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: Shelf.spacing) { shelf(geo.size.width) }
@@ -144,7 +144,7 @@ struct Page<Content: View, ShelfContent: View>: View {
                     .motion(Motion.move, value: selected)
             }
             .frame(height: Shelf.height)
-            .padding(.horizontal, Shelf.margin)
+            .padding(.horizontal, margin)
             .pageColumn()
             .padding(.top, 16).padding(.bottom, 24)
         }
@@ -154,25 +154,43 @@ struct Page<Content: View, ShelfContent: View>: View {
 
 /// The glass strip with the mode switch. There is one for both modes, above them, so it holds
 /// still while they change.
-struct ModeBar: View {
+struct ModeBar<Accessory: View>: View {
     @Binding var mode: AppMode
     /// The color of the stage next to it.
     let stage: Color
-    static let height: CGFloat = 52
+    /// At the other end of the bar; the iPad's menu.
+    @ViewBuilder let accessory: Accessory
+    @Environment(\.pageMargin) private var margin
+    @Environment(\.barInset) private var barInset
 
     var body: some View {
-        ModeSwitch(mode: $mode, stage: stage)
-            .padding(.horizontal, Shelf.margin)
+        HStack(spacing: 0) {
+            ModeSwitch(mode: $mode, stage: stage)
+            Spacer(minLength: 0)
+            accessory
+        }
+            .padding(.horizontal, margin)
             .pageColumn()
-            .frame(height: Self.height)
+            .frame(height: ModeBarMetrics.height)
+            .padding(.top, barInset)
             .background { GlassBar() }
     }
+}
+
+enum ModeBarMetrics {
+    #if os(macOS)
+    static let height: CGFloat = 52
+    static let segment = CGSize(width: 109, height: 28)
+    #else
+    static let height: CGFloat = 60
+    static let segment = CGSize(width: 116, height: 38)
+    #endif
 }
 
 /// The glass behind the mode switch: the text shows through it, blurred.
 private struct GlassBar: View {
     var body: some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, iOS 26, *) {
             LiquidGlassBar()
         } else {
             Rectangle().fill(.ultraThinMaterial).overlay(alignment: .bottom) { BarRule() }
@@ -180,9 +198,13 @@ private struct GlassBar: View {
     }
 }
 
-@available(macOS 26, *)
+@available(macOS 26, iOS 26, *)
 private struct LiquidGlassBar: View {
+    #if os(macOS)
     @Environment(\.appearsActive) private var appearsActive
+    #else
+    private let appearsActive = true
+    #endif
 
     var body: some View {
         if appearsActive {
@@ -204,10 +226,13 @@ private struct BarRule: View {
 struct ModeSwitch: View {
     @Binding var mode: AppMode
     let stage: Color
+    private let segment = ModeBarMetrics.segment
+    #if os(macOS)
     @Environment(\.controlActiveState) private var activeState
-    private let segment = CGSize(width: 109, height: 28)
-
     private var isActive: Bool { activeState != .inactive }
+    #else
+    private let isActive = true
+    #endif
 
     var body: some View {
         HStack(spacing: 0) {
@@ -239,7 +264,7 @@ struct ModeSwitch: View {
 
     /// Liquid Glass; a plain color on older systems and in windows behind, where glass goes gray.
     @ViewBuilder private var thumb: some View {
-        if #available(macOS 26, *), isActive {
+        if #available(macOS 26, iOS 26, *), isActive {
             Color.clear.glassEffect(.regular.tint(stage.opacity(0.75)), in: Capsule())
         } else {
             Capsule().fill(stage)
@@ -253,24 +278,37 @@ struct ScriptEditor: View {
     let selection: EditorSelection
     let placeholder: String
     @FocusState private var isFocused: Bool
+    @Environment(\.pageMargin) private var margin
+    /// Above the first line, inside the system's editor.
+    #if os(macOS)
+    static let topInset: CGFloat = 0
+    #else
+    static let topInset: CGFloat = 8
+    #endif
 
     var body: some View {
         SelectableTextEditor(text: $text, selection: selection)
             // Ready to type; otherwise the window focuses its first button and rings it.
             .focused($isFocused)
+            #if os(macOS)
             .onAppear { isFocused = true }
+            #else
+            // On the iPad that would bring up the keyboard unasked.
+            .scrollDismissesKeyboard(.interactively)
+            #endif
             .font(.mono(16))
             .lineSpacing(9)
             .scrollContentBackground(.hidden)
             // TextEditor insets its text by 5 pt.
             .scrollIndicators(.never)
-            .padding(.horizontal, 51)
+            .padding(.horizontal, margin - 5)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder)
                         .font(.mono(16))
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 56)
+                        .padding(.horizontal, margin)
+                        .padding(.top, Self.topInset)
                         .allowsHitTesting(false)
                 }
             }

@@ -71,6 +71,10 @@ struct FitToTimePopover: View {
             HStack {
                 TextField("m:ss", text: $field)
                     .frame(width: 70)
+                    #if os(iOS)
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.numbersAndPunctuation)
+                    #endif
                     .monospacedDigit()
                     .onSubmit(readField)
                 Stepper("Duration", value: $seconds, in: 5...3600, step: 5)

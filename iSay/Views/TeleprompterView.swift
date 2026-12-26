@@ -6,13 +6,12 @@ struct TeleprompterView: View {
     @Environment(PrompterController.self) private var prompter
     @Environment(\.undoManager) private var undoManager
     let selection: EditorSelection
-    let stageWidth: CGFloat
+    let place: StagePlace
     let start: () -> Void
     @State private var showsAll = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            stage.frame(width: stageWidth)
+        StageAndPage(place: place) { stage } page: {
             Page(selected: store.selectedID) { script } shelf: { shelf(width: $0) }
         }
     }
@@ -65,7 +64,7 @@ struct TeleprompterView: View {
         }
         if !all {
             ShelfButton(title: "All Drafts", systemImage: "ellipsis") { showsAll = true }
-                .popover(isPresented: $showsAll, arrowEdge: .top) { DraftPicker().paperPopover() }
+                .popover(isPresented: $showsAll, arrowEdge: .popoverAbove) { DraftPicker().paperPopover() }
         }
         ShelfButton(title: "New Draft (⌘N)", systemImage: "plus") { store.add() }
     }
@@ -104,8 +103,10 @@ struct DraftPicker: View {
                 }
                 .padding(.vertical, 2)
                 .contextMenu { DraftMenuItems(draft: draft) }
+                .listRowSeparator(.hidden)
             }
             .scrollContentBackground(.hidden)
+            .pickerList()
             .overlay { if filtered.isEmpty { ContentUnavailableView.search(text: query) } }
         }
         .frame(width: 320, height: 440)

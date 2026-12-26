@@ -133,8 +133,20 @@ final class DraftStore {
 
     Press Start, and after a 3-2-1 countdown the text scrolls up at your speaking pace. The line to read is always the bright one.
 
+    \(controls)
+    """
+
+    #if os(macOS)
+    private static let controls = """
     Space pauses. Left and right arrows change the speed, up and down change the font size. M mirrors the text for a beam-splitter rig, Esc exits.
 
     Want to control it from your phone? Start, then choose Teleprompter ▸ Phone Remote… and scan the QR code.
     """
+    #else
+    private static let controls = """
+    Tap the text to pause, drag it to move. On pause you can change the speed and the font size, mirror the text for a beam-splitter rig, or leave.
+
+    Want to control it from your phone? Pause, then choose … ▸ Phone Remote… and scan the QR code.
+    """
+    #endif
 }

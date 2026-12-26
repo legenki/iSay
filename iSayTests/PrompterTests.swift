@@ -110,6 +110,48 @@ final class PrompterTests: XCTestCase {
         XCTAssertEqual(p.phase, .idle)
     }
 
+    func testPlaceSurvivesSeveralLayoutsInARow() {
+        let view = PrompterTypesetter()
+        let layout = PrompterLayout()
+        let text = (1...60).map { "Sentence number \($0) of the script." }.joined(separator: " ")
+        func configure(_ width: CGFloat) {
+            _ = view.configure(text: text, fontSize: 40, color: .black, width: width, layout: layout)
+        }
+        configure(700)
+        layout.position = layout.lines[8].top + 5
+        let start = layout.position
+        // The controller takes the new place only after the last layout.
+        configure(1100)
+        configure(500)
+        configure(700)
+        XCTAssertEqual(layout.takeMovedPosition() ?? 0, start, accuracy: 0.5)
+    }
+
+    func testLeavingTheScreenPausesTheScript() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        defer { p.close() }
+        p.countdownEnabled = false
+        p.present("один два три")
+        p.contentHeight = 1000
+        p.begin()
+        p.suspend()
+        XCTAssertEqual(p.phase, .paused)
+        p.resume()
+        XCTAssertEqual(p.phase, .paused, "it goes on when the reader says so")
+    }
+
+    func testDraggingTheTextStaysInsideIt() {
+        let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        p.load("один два три")
+        p.contentHeight = 300
+        p.scroll(to: -40)
+        XCTAssertEqual(p.offset, 0)
+        p.scroll(to: 120)
+        XCTAssertEqual(p.offset, 120)
+        p.scroll(to: 900)
+        XCTAssertEqual(p.offset, 300)
+    }
+
     func testTheScriptWaitsWhileThePhoneIsConnected() {
         let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
         defer { p.close() }
@@ -135,7 +177,7 @@ final class PrompterLayoutTests: XCTestCase {
     private let text = "первая строка\nвторая строка\nтретья строка"
 
     func testLinesAreEvenlySpaced() {
-        let layout = PrompterLayout(), view = PrompterTextNSView()
+        let layout = PrompterLayout(), view = PrompterTypesetter()
         XCTAssertNotNil(view.configure(text: text, fontSize: 40, color: .white, width: 2000, layout: layout))
         XCTAssertEqual(layout.lines.count, 3)
         XCTAssertEqual(layout.lines[0].top, 0, accuracy: 0.5)
@@ -146,7 +188,7 @@ final class PrompterLayoutTests: XCTestCase {
     /// Bigger text wraps differently, so the same share of the height would be another line.
     func testTheLineBeingReadStaysWhenTheTextIsLaidOutAgain() {
         let p = PrompterController(defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        let view = PrompterTextNSView()
+        let view = PrompterTypesetter()
         let script = String(repeating: "слово ", count: 60) + "\nконец\n" + String(repeating: "a\n", count: 20)
         p.load(script)
         p.contentHeight = view.configure(text: script, fontSize: 30, color: .white, width: 600, layout: p.layout)!
@@ -179,4 +221,13 @@ final class PrompterLayoutTests: XCTestCase {
         p.close()
         XCTAssertEqual(p.phase, .idle)
     }
+
+    #if os(iOS)
+    func testOnlyThePartAroundTheReadingLineIsDrawn() {
+        XCTAssertEqual(PrompterTextUIView.visible(at: 0, contentHeight: 0), 0..<0)
+        XCTAssertEqual(PrompterTextUIView.visible(at: 0, contentHeight: 500), 0..<1)
+        XCTAssertEqual(PrompterTextUIView.visible(at: 6000, contentHeight: 30_000), 7..<13)
+        XCTAssertEqual(PrompterTextUIView.visible(at: 30_000, contentHeight: 30_000), 47..<50)
+    }
+    #endif
 }

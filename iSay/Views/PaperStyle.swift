@@ -44,6 +44,7 @@ extension View {
         font(.monoBody)
             .background(Paper.sheet)
             .presentationBackground(Paper.sheet)
+            .presentationCompactAdaptation(.popover)
             .environment(\.colorScheme, .light)
     }
 }

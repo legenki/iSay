@@ -12,6 +12,9 @@ struct WriterPreviewSheet: View {
     let onReplace: (WriterCommit) -> Void
     let onNewDraft: (WriterCommit) -> Void
     @State private var speaker = PreviewSpeaker()
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     var body: some View {
         Group {
@@ -33,7 +36,7 @@ struct WriterPreviewSheet: View {
             if case .working(let step, let count) = job.phase {
                 MeterBar(value: (Double(step) - 0.5) / Double(count))
             }
-            HStack(alignment: .top, spacing: 12) {
+            columnLayout {
                 let texts = columns(job)
                 column("Before", texts.before)
                 column("After", texts.after)
@@ -49,7 +52,20 @@ struct WriterPreviewSheet: View {
         }
         .padding(20)
         .background(Paper.sheet)
+        #if os(macOS)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 440, idealHeight: 540)
+        #else
+        .buttonStyle(.bordered)
+        .roomySheet()
+        #endif
+    }
+
+    /// Before and After side by side, or one above the other in a narrow iPad window.
+    private var columnLayout: AnyLayout {
+        #if os(iOS)
+        if sizeClass == .compact { return AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) }
+        #endif
+        return AnyLayout(HStackLayout(alignment: .top, spacing: 12))
     }
 
     /// Plain text while streaming; once done, removed words struck through and inserted words tinted.
@@ -125,6 +141,15 @@ struct WriterPreviewSheet: View {
     }
 }
 
+#if os(iOS)
+private extension View {
+    /// A sheet wide enough for two columns.
+    @ViewBuilder func roomySheet() -> some View {
+        if #available(iOS 18, *) { presentationSizing(.page) } else { self }
+    }
+}
+#endif
+
 /// Plays the preview without touching the main reader's state (highlighting, Pause, progress).
 @MainActor
 @Observable
@@ -162,14 +187,14 @@ private struct TranslationRunner: ViewModifier {
     let writer: SpeechWriter
 
     func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
+        if #available(macOS 15, iOS 18, *) {
             content.modifier(SessionModifier(writer: writer))
         } else {
             content
         }
     }
 
-    @available(macOS 15, *)
+    @available(macOS 15, iOS 18, *)
     private struct SessionModifier: ViewModifier {
         let writer: SpeechWriter
         @State private var configuration: TranslationSession.Configuration?
@@ -200,7 +225,7 @@ private struct TranslationRunner: ViewModifier {
     }
 }
 
-@available(macOS 15, *)
+@available(macOS 15, iOS 18, *)
 private struct SessionTranslator: TextTranslator {
     let session: TranslationSession
 

@@ -1,8 +1,10 @@
 # iSay
 
-A native macOS app for the text-to-speech voices already built into your Mac. It has a reader that reads text aloud, a teleprompter and an on-device speech writer.
+A native app for the text-to-speech voices already built into your Mac or iPad. It has a reader that reads text aloud, a teleprompter and an on-device speech writer.
 
 Each voice is a generated pixel-art character, and each draft gets a little radio or television with a face. Whoever is selected stands on the stage at the left and colors the window; the text is on the right, and the others wait on a shelf below it. Everything else is in the menu bar.
+
+The iPad app has the same features; [what differs](#ipad) is below.
 
 ## Features
 
@@ -36,11 +38,18 @@ The actions are under Edit ▸ Speech Writer; clicking the reading time on the s
 - In the teleprompter, the result can also become a new draft.
 - Everything runs on device.
 
+## iPad
+
+- In landscape the stage is on the left, as on the Mac; in portrait and in narrow windows it is a band on top.
+- **…** at the end of the top bar holds what the Mac keeps in its menu bar: new drafts, opening files, audio export through the share sheet, the Speech Writer, undo and settings. With a keyboard, the Mac's shortcuts work too.
+- In the prompter, tap the text to pause or go on, and drag it to move. On pause you get the pace, the text size, the themes, mirror and the phone remote. The screen stays on, and the script pauses when you leave the app.
+- There is no **Copy say Command**.
+
 ## Requirements
 
-- macOS 14 Sonoma or later.
-- **Translate To** needs macOS 15.
-- **Rewrite for Listening** and **Fit to Time** need macOS 26 with Apple Intelligence turned on.
+- macOS 14 Sonoma or later, or an iPad with iPadOS 17 or later.
+- **Translate To** needs macOS 15 or iPadOS 18.
+- **Rewrite for Listening** and **Fit to Time** need macOS 26 or iPadOS 26 with Apple Intelligence turned on.
 - The Speech Writer understands English, Spanish and Italian.
 
 ## Building
@@ -64,6 +73,8 @@ To build and run the tests from the command line:
 ```bash
 xcodebuild -scheme iSay -destination 'platform=macOS' -derivedDataPath build test
 ```
+
+The iPad app has its own scheme, `iSayPad`. A real iPad needs your development team, which you can set in `Local.xcconfig`; the simulator doesn't.
 
 When you add or remove source files, run `xcodegen generate` again.
 
@@ -104,6 +115,7 @@ iSay/
   Speech/     the speech controller (AVSpeechSynthesizer)
   Prompter/   the prompter window, its controller and the phone remote
   Writer/     the speech writer: chunking, prompts, diff, formatter, Foundation Models
+  Pad/        what only the iPad app has: its menu, share sheet and prompter controls
   Support/    pixel avatars, draft icons, palette, helpers
   Views/      SwiftUI views and the style kit
   Resources/  app icon and assets

@@ -14,6 +14,16 @@ enum ExportFormat: String, CaseIterable, Identifiable {
         }
     }
     var fileExtension: String { rawValue }
+
+    /// The voice and the first words, without characters that don't belong in a file name.
+    static func fileName(for text: String, voice: String?) -> String {
+        let voice = voice ?? "iSay"
+        let snippet = String(text.split(whereSeparator: \.isNewline).first?.prefix(30) ?? "")
+            .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespaces)
+        return snippet.isEmpty ? voice : "\(voice) — \(snippet)"
+    }
+
     var contentType: UTType {
         switch self {
         case .m4a: UTType("com.apple.m4a-audio") ?? .mpeg4Audio   // .mpeg4Audio saves as .mp4

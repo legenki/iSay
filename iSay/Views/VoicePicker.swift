@@ -28,7 +28,18 @@ struct VoicePicker: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
-                .onAppear { scroll.scrollTo(speech.selectedVoiceID, anchor: .center) }
+                .pickerList()
+                .onAppear {
+                    #if os(macOS)
+                    scroll.scrollTo(speech.selectedVoiceID, anchor: .center)
+                    #else
+                    // The rows are there only after the popover's first layout.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        if let id = speech.selectedVoiceID { scroll.scrollTo(id, anchor: .center) }
+                    }
+                    #endif
+                }
             }
             .overlay { if filtered.isEmpty { ContentUnavailableView.search(text: query) } }
         }
@@ -48,6 +59,7 @@ struct VoicePicker: View {
                  isFavorite: favorites.contains(voice.id),
                  toggleFavorite: { favorites.formSymmetricDifference([voice.id]) })
             .tag(voice.id)
+            .listRowSeparator(.hidden)
             .contextMenu { VoiceMenuItems(voice: voice, favorites: $favorites) }
     }
 }
@@ -79,7 +91,9 @@ struct PickerSearchField: View {
             .focused($focused)
             .padding(.horizontal, 20).padding(.vertical, 14)
             .hairline(.bottom)
+            #if os(macOS)
             .onAppear { focused = true }
+            #endif
     }
 }
 
@@ -89,7 +103,11 @@ struct VoiceRow: View {
     let isSpeaking: Bool
     let isFavorite: Bool
     let toggleFavorite: () -> Void
+    #if os(macOS)
     @State private var hovering = false
+    #else
+    @State private var hovering = true   // no pointer to show the star for
+    #endif
 
     var body: some View {
         HStack(spacing: 10) {
@@ -107,7 +125,7 @@ struct VoiceRow: View {
             }
             Spacer(minLength: 4)
             if isFavorite || hovering {
-                Button(action: toggleFavorite) { Image(systemName: isFavorite ? "star.fill" : "star") }
+                Button(action: toggleFavorite) { Image(systemName: isFavorite ? "star.fill" : "star").touchTarget() }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
@@ -115,7 +133,9 @@ struct VoiceRow: View {
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
+        #if os(macOS)
         .onHover { hovering = $0 }
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites", toggleFavorite)

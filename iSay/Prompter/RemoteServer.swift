@@ -18,6 +18,8 @@ final class RemoteServer: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "iSay.remote")
     private var listener: NWListener?
+    /// Kept between starts, so the address the phone has stays good.
+    private var port: NWEndpoint.Port?
     private var browser: NWBrowser?
 
     init(token: String = RemoteServer.makeToken()) {
@@ -32,17 +34,24 @@ final class RemoteServer: @unchecked Sendable {
     func start(onReady: @escaping (URL?) -> Void) {
         stop()
         do {
-            let listener = try NWListener(using: .tcp, on: .any)
+            let parameters = NWParameters.tcp
+            parameters.allowLocalEndpointReuse = true
+            let listener = try NWListener(using: parameters, on: port ?? .any)
             listener.newConnectionHandler = { [weak self] conn in self?.handle(conn) }
-            listener.stateUpdateHandler = { [weak self] state in
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
                 guard let self else { return }
                 switch state {
                 case .ready:
-                    if let port = listener.port?.rawValue, let ip = Self.localIPv4() {
+                    self.port = listener?.port
+                    if let port = listener?.port?.rawValue, let ip = Self.localIPv4() {
                         onReady(URL(string: "http://\(ip):\(port)/\(self.token)/"))
                     } else {
                         onReady(nil)
                     }
+                case .failed where self.port != nil:
+                    // Someone took the port meanwhile.
+                    self.port = nil
+                    self.start(onReady: onReady)
                 case .failed:
                     onReady(nil)
                 default: break
@@ -156,7 +165,7 @@ final class RemoteServer: @unchecked Sendable {
         conn.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
     }
 
-    /// The Mac's IPv4 address on Wi-Fi or Ethernet.
+    /// This device's IPv4 address on Wi-Fi or Ethernet.
     static func localIPv4() -> String? {
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }

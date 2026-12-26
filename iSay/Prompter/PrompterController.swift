@@ -63,10 +63,15 @@ final class PrompterController {
     private(set) var remoteAllowed = true
 
     @ObservationIgnored private let defaults: UserDefaults
+    #if os(macOS)
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var awake: NSObjectProtocol?
+    #else
+    @ObservationIgnored private var link: DisplayLink?
+    #endif
     @ObservationIgnored private var lastTick: Date?
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
-    @ObservationIgnored private var awake: NSObjectProtocol?
+    @ObservationIgnored private var isSuspended = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -165,6 +170,25 @@ final class PrompterController {
         stopTimer()
         phase = .idle
         stopRemote()
+        letDisplaySleep()
+    }
+
+    /// The iPad app leaves the screen: the script stops where it is.
+    func suspend() {
+        holdForPairing()
+        isSuspended = true
+    }
+
+    /// Back on the screen. iOS closes the sockets of an app it puts to sleep, so the server starts
+    /// again on the same address and the phone's page reconnects by itself.
+    func resume() {
+        guard isSuspended else { return }
+        isSuspended = false
+        if remoteURL != nil { startRemote() }
+    }
+
+    #if os(macOS)
+    private func letDisplaySleep() {
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         awake = nil
     }
@@ -175,6 +199,10 @@ final class PrompterController {
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
                                                       reason: "The teleprompter is on screen")
     }
+    #else
+    private func letDisplaySleep() { UIApplication.shared.isIdleTimerDisabled = false }
+    private func keepDisplayAwake() { UIApplication.shared.isIdleTimerDisabled = true }
+    #endif
 
     /// The script waits while the phone is being connected.
     private func holdForPairing() {
@@ -196,6 +224,12 @@ final class PrompterController {
     func jump(lines: Int) {
         let lineHeight = fontSize * 1.35
         offset = min(max(0, offset + CGFloat(lines) * lineHeight), contentHeight)
+        if phase == .finished && offset < contentHeight { phase = .paused }
+    }
+
+    /// Follows a finger dragging the text.
+    func scroll(to position: CGFloat) {
+        offset = min(max(0, position), contentHeight)
         if phase == .finished && offset < contentHeight { phase = .paused }
     }
 
@@ -221,7 +255,7 @@ final class PrompterController {
         remote.start { [weak self] url in
             Task { @MainActor in
                 self?.remoteURL = url
-                if url == nil { self?.remoteError = "Couldn’t start the remote. Make sure your Mac is connected to Wi-Fi." }
+                if url == nil { self?.remoteError = "Couldn’t start the remote. Make sure your \(Device.name) is connected to Wi-Fi." }
             }
         }
     }
@@ -265,11 +299,16 @@ final class PrompterController {
         phase = .running
         lastTick = Date()
         stopTimer()
+        #if os(macOS)
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        #else
+        // In step with the screen, up to 120 times a second.
+        link = DisplayLink { [weak self] in self?.tick() }
+        #endif
     }
 
     func tick(now: Date = Date()) {
@@ -285,14 +324,40 @@ final class PrompterController {
     }
 
     private func stopTimer() {
+        #if os(macOS)
         timer?.invalidate()
         timer = nil
+        #else
+        link?.stop()
+        link = nil
+        #endif
     }
 
     private func save(_ key: String, _ value: Any) {
         defaults.set(value, forKey: key)
     }
 }
+
+#if os(iOS)
+/// Calls back before every frame until stopped.
+@MainActor
+private final class DisplayLink: NSObject {
+    private var link: CADisplayLink?
+    private let action: () -> Void
+
+    init(action: @escaping () -> Void) {
+        self.action = action
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(step))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() { link?.invalidate() }
+
+    @objc private func step() { action() }
+}
+#endif
 
 extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }

@@ -2,7 +2,7 @@ import Foundation
 import FoundationModels
 
 /// Apple's on-device language model (Apple Intelligence).
-@available(macOS 26, *)
+@available(macOS 26, iOS 26, *)
 @MainActor
 final class FoundationModelsTextModel: TextModel {
     private let model = SystemLanguageModel.default
@@ -10,8 +10,8 @@ final class FoundationModelsTextModel: TextModel {
     var availability: TextModelAvailability {
         switch model.availability {
         case .available: return .available
-        case .unavailable(.deviceNotEligible): return .unavailable("This Mac doesn't support Apple Intelligence.")
-        case .unavailable(.appleIntelligenceNotEnabled): return .unavailable("Turn on Apple Intelligence in System Settings.")
+        case .unavailable(.deviceNotEligible): return .unavailable("This \(Device.name) doesn't support Apple Intelligence.")
+        case .unavailable(.appleIntelligenceNotEnabled): return .unavailable("Turn on Apple Intelligence in \(Device.settings).")
         case .unavailable(.modelNotReady): return .unavailable("Apple Intelligence is still getting ready.")
         case .unavailable: return .unavailable("Apple Intelligence isn't available.")
         }

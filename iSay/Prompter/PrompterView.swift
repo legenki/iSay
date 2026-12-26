@@ -10,15 +10,29 @@ struct PrompterView: View {
     @State private var hideTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    #if os(iOS)
+    /// Where the script was when a finger took it, and whether it was running.
+    @State private var drag: (start: CGFloat, wasRunning: Bool)?
+    #endif
+
     /// Where the reading line sits, as a fraction of the window height.
     private let bandFraction: CGFloat = 0.32
-    private let statusHeight: CGFloat = 84
+    private var statusHeight: CGFloat {
+        #if os(iOS)
+        if showsControls { return 84 + PadPrompterControls.height }
+        #endif
+        return 84
+    }
+
+    #if os(iOS)
+    private var showsControls: Bool { prompter.phase != .running && drag == nil }
+    #endif
 
     var body: some View {
         @Bindable var prompter = prompter
         let colors = prompter.colors
         GeometryReader { geo in
-            let width = max(200, min(geo.size.width - 192, prompter.fontSize * 24))
+            let width = max(200, min(geo.size.width - (geo.size.width < 700 ? 64 : 192), prompter.fontSize * 24))
             ZStack(alignment: .top) {
                 colors.background
 
@@ -30,10 +44,21 @@ struct PrompterView: View {
 
                 if case .countdown(let n) = prompter.phase { countdown(n, colors: colors) }
 
+                #if os(macOS)
                 PrompterStatus(showsExit: pointerActive || prompter.phase != .running)
                     .frame(width: width, height: 24)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 32)
+                #else
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { prompter.togglePause() }
+                    .gesture(scrolling)
+                    .accessibilityHidden(true)
+                PadPrompterControls(showsAll: showsControls)
+                    .frame(width: max(width, min(geo.size.width - 48, 460)))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 32)
+                #endif
             }
         }
         .foregroundStyle(colors.foreground)
@@ -55,13 +80,40 @@ struct PrompterView: View {
         .sheet(isPresented: $prompter.showsRemote) {
             VStack(spacing: 0) {
                 RemotePopover()
-                Button("Done") { prompter.showsRemote = false }
+                Button { prompter.showsRemote = false } label: { Text("Done").touchTarget() }
                     .keyboardShortcut(.defaultAction)
                     .padding(.bottom, 20)
             }
             .environment(\.colorScheme, .light)
+            #if os(iOS)
+            .tint(Paper.outline)
+            .presentationDetents([.height(480)])
+            .presentationBackground(Paper.sheet)
+            #endif
         }
+        #if os(iOS)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        #endif
     }
+
+    #if os(iOS)
+    /// The script follows the finger and goes on from there if it was running.
+    private var scrolling: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                if drag == nil {
+                    drag = (prompter.offset + value.translation.height, prompter.phase == .running)
+                    if prompter.phase == .running { prompter.pause() }
+                }
+                if let drag { prompter.scroll(to: drag.start - value.translation.height) }
+            }
+            .onEnded { _ in
+                if drag?.wasRunning == true, prompter.phase == .paused { prompter.togglePause() }
+                drag = nil
+            }
+    }
+    #endif
 
     // MARK: Pieces
 
@@ -69,14 +121,24 @@ struct PrompterView: View {
         PrompterTextView(text: prompter.text,
                          fontSize: prompter.fontSize,
                          monoFont: prompter.monoFont,
-                         color: NSColor(colors.foreground),
+                         color: PlatformColor(colors.foreground),
                          width: width,
                          layout: prompter.layout,
+                         position: scrolledTo,
                          onHeight: { prompter.contentHeight = $0 })
             .padding(.bottom, 400)
             .scaleEffect(x: prompter.mirror ? -1 : 1, y: 1)
             .frame(maxWidth: .infinity)
             .offset(y: bandY - prompter.offset)
+    }
+
+    /// On the iPad, in steps: the text view only has to know roughly which part to draw.
+    private var scrolledTo: CGFloat {
+        #if os(macOS)
+        0
+        #else
+        (prompter.offset / 300).rounded(.down) * 300
+        #endif
     }
 
     /// Full strength on the line to read, fainter on the lines before and after it.
@@ -172,6 +234,7 @@ struct PrompterStatus: View {
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
+                    .touchTarget()
             }
             .help("\(actionTitle) (Space)")
             .accessibilityLabel(actionTitle)
@@ -182,7 +245,7 @@ struct PrompterStatus: View {
                 .monospacedDigit().fixedSize()
 
             if showsExit {
-                Button("Esc") { prompter.dismiss() }
+                Button { prompter.dismiss() } label: { Text(Self.exitTitle).touchTarget() }
                     .fixedSize()
                     .help("Back to the draft (Esc)")
                     .accessibilityLabel("Exit")
@@ -200,6 +263,12 @@ struct PrompterStatus: View {
             }
         }
     }
+
+    #if os(macOS)
+    private static let exitTitle = "Esc"
+    #else
+    private static let exitTitle = "Done"
+    #endif
 
     private var symbol: String {
         switch prompter.phase {

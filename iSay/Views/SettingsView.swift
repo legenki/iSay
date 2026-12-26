@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     var body: some View {
+        #if os(macOS)
         TabView {
             VoiceSettings()
                 .tabItem { Label("Voice", systemImage: "waveform") }
@@ -10,6 +11,13 @@ struct SettingsView: View {
         }
         .frame(width: 460)
         .scenePadding()
+        #else
+        // The languages are a long list, so they come last.
+        Form {
+            PrompterSettings()
+            VoiceSettings()
+        }
+        #endif
     }
 }
 
@@ -19,6 +27,30 @@ private struct VoiceSettings: View {
 
     var body: some View {
         @Bindable var speech = speech
+        #if os(iOS)
+        Section("Voices") {
+            SettingsSlider(title: "Reading speed", value: $speech.wpm, range: SpeechRate.minWPM...SpeechRate.maxWPM, step: 5, unit: "wpm")
+            Button("Refresh Voice List") { speech.reloadVoices() }
+        }
+        Section {
+            ForEach(speech.installedLanguages, id: \.id) { lang in
+                Toggle(isOn: languageBinding(lang.id)) {
+                    HStack {
+                        Text(lang.name)
+                        Spacer()
+                        Text("\(lang.count)").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(isOnlyEnabled(lang.id))
+            }
+            Button("Show All") { speech.enabledLanguages = [] }
+                .disabled(speech.enabledLanguages.isEmpty)
+        } header: {
+            Text("Languages")
+        } footer: {
+            Text(voicesNote).font(.monoCaption)
+        }
+        #else
         Form {
             LabeledContent("Reading speed:") {
                 HStack {
@@ -60,7 +92,7 @@ private struct VoiceSettings: View {
             }
             LabeledContent("Voices:") {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Showing \(speech.voices.count) of \(speech.allVoices.count). Download more voices in System Settings → Accessibility → Spoken Content.")
+                    Text(voicesNote)
                         .font(.monoCallout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -68,8 +100,31 @@ private struct VoiceSettings: View {
                 }
             }
         }
+        #endif
+    }
+
+    private var voicesNote: String {
+        "Showing \(speech.voices.count) of \(speech.allVoices.count). Download more voices in \(Device.settings) → Accessibility → Spoken Content."
     }
 }
+
+#if os(iOS)
+private struct SettingsSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let unit: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(title)
+            Slider(value: $value, in: range, step: step) { Text(title) }
+            Text("\(Int(value)) \(unit)").monospacedDigit().frame(width: 64, alignment: .trailing)
+        }
+    }
+}
+#endif
 
 private extension VoiceSettings {
     /// On when the language is shown. With nothing chosen every language is shown,
@@ -96,6 +151,19 @@ private struct PrompterSettings: View {
 
     var body: some View {
         @Bindable var prompter = prompter
+        #if os(iOS)
+        Section("Teleprompter") {
+            Picker("Theme", selection: $prompter.theme) {
+                ForEach(PrompterTheme.allCases) { Text($0.title).tag($0) }
+            }
+            SettingsSlider(title: "Text size", value: $prompter.fontSize, range: PrompterController.fontRange, step: 2, unit: "pt")
+            SettingsSlider(title: "Pace", value: $prompter.wpm, range: PrompterController.wpmRange, step: 5, unit: "wpm")
+            Toggle("Monospaced font", isOn: $prompter.monoFont)
+            Toggle("3-2-1 countdown", isOn: $prompter.countdownEnabled)
+            Toggle("Focus on the current line", isOn: $prompter.focusBand)
+            Toggle("Mirror text", isOn: $prompter.mirror)
+        }
+        #else
         Form {
             Picker("Theme:", selection: $prompter.theme) {
                 ForEach(PrompterTheme.allCases) { Text($0.title).tag($0) }
@@ -124,5 +192,6 @@ private struct PrompterSettings: View {
                 }
             }
         }
+        #endif
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The left third of the window: a pixel figure standing on its own color, with its name,
+// The left third of the window (on an upright iPad, a band on top): a pixel figure standing on its own color, with its name,
 // the pace, and the one button that matters.
 
 /// The stage's proportions, in whole pixel-art pixels so the figure stays crisp.
@@ -16,9 +16,52 @@ enum StageMetrics {
         max(128, snapped(min(stage, height - header)))
     }
 
+    /// The figure at the right end of a band.
+    static func figure(band: CGSize) -> CGFloat {
+        max(96, snapped(min(band.height - 48, band.width * 0.42)))
+    }
+
     private static func snapped(_ value: CGFloat) -> CGFloat {
         let n = CGFloat(PixelAvatar.size)
         return (value / n).rounded(.down) * n
+    }
+}
+
+/// Where the stage is: beside the page, or above it in a window that is taller than wide.
+enum StagePlace: Equatable {
+    case side(width: CGFloat), top(height: CGFloat)
+
+    init(window: CGSize) {
+        #if os(iOS)
+        if window.width < max(window.height, 700) {
+            self = .top(height: min(max(window.height * 0.28, 256), 336))
+            return
+        }
+        #endif
+        self = .side(width: StageMetrics.width(window: window.width))
+    }
+
+    var width: CGFloat? { if case .side(let width) = self { width } else { nil } }
+    var height: CGFloat? { if case .top(let height) = self { height } else { nil } }
+}
+
+/// The stage and the page. Turning the iPad moves them without losing the text being edited.
+struct StageAndPage<StageContent: View, PageContent: View>: View {
+    let place: StagePlace
+    @ViewBuilder let stage: StageContent
+    @ViewBuilder let page: PageContent
+
+    var body: some View {
+        let layout = place.width != nil ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
+            stage
+                .frame(width: place.width, height: place.height)
+                #if os(iOS)
+                // The keyboard shortens the page; the figure stays as it is.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                #endif
+            page
+        }
     }
 }
 
@@ -36,10 +79,12 @@ struct Stage<ID: Hashable, Details: View, Actions: View, Figure: View>: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                let size = StageMetrics.figure(stage: geo.size.width, height: geo.size.height)
-                ZStack(alignment: .bottom) {
+                let isBand = geo.size.width > geo.size.height
+                let size = isBand ? StageMetrics.figure(band: geo.size)
+                    : StageMetrics.figure(stage: geo.size.width, height: geo.size.height)
+                ZStack(alignment: isBand ? .bottomTrailing : .bottom) {
                     color
-                    RisingFigure(size: size) { figure(size) }
+                    RisingFigure(size: size) { figure(size) }.padding(.trailing, isBand ? 16 : 0)
                 }
                 .clipped()
                 .id(id)
@@ -59,7 +104,8 @@ struct Stage<ID: Hashable, Details: View, Actions: View, Figure: View>: View {
                     HStack(spacing: 10) { actions }
                         .padding(.top, 20)
                 }
-                .padding(.horizontal, 32)
+                .padding(.leading, 32)
+                .padding(.trailing, isBand ? size + 24 : 32)
                 .padding(.top, 64)
             }
         }
@@ -73,6 +119,11 @@ struct PillButton: View {
     let title: String
     let systemImage: String
     let action: () -> Void
+    #if os(macOS)
+    static let height: CGFloat = 40
+    #else
+    static let height: CGFloat = 44
+    #endif
 
     var body: some View {
         Button(action: action) {
@@ -83,7 +134,7 @@ struct PillButton: View {
             }
             .font(.mono(14, .medium))
             .padding(.horizontal, 18)
-            .frame(height: 40)
+            .frame(height: Self.height)
         }
         .buttonStyle(InkButtonStyle(shape: Capsule()))
     }
@@ -117,11 +168,12 @@ struct PaceButton: View {
             Text("\(Int(wpm)) wpm")
                 .contentTransition(.numericText(value: wpm))
                 .motion(Motion.fade, value: Int(wpm))
+                .touchTarget()
         }
             .buttonStyle(.plain)
             .help("Change the speed")
             .accessibilityLabel("Speed, \(Int(wpm)) words per minute")
-            .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            .popover(isPresented: $isOpen, arrowEdge: .popoverBelow) {
                 HStack(spacing: 12) {
                     Slider(value: $wpm, in: range, step: 5) { Text("Speed") }
                         .labelsHidden()
@@ -145,12 +197,14 @@ struct ReadingTime: View {
 
     var body: some View {
         @Bindable var writer = writer
-        Button(TextStats.format(seconds)) { if canFit { writer.isAskingForDuration = true } }
+        Button { if canFit { writer.isAskingForDuration = true } } label: {
+            Text(TextStats.format(seconds)).touchTarget()
+        }
             .buttonStyle(.plain)
             .help(canFit ? "Reading time. Click to fit the text to another time" : "Reading time")
             .accessibilityLabel("Reading time, \(TextStats.format(seconds))")
             .onHover { if $0 && canFit { writer.prewarm() } }
-            .popover(isPresented: $writer.isAskingForDuration, arrowEdge: .bottom) {
+            .popover(isPresented: $writer.isAskingForDuration, arrowEdge: .popoverBelow) {
                 FitToTimePopover(currentSeconds: hooks?.passageSeconds() ?? 0, wpm: hooks?.wpm ?? SpeechRate.defaultWPM) {
                     hooks?.run(.fitToTime(seconds: $0))
                 }
